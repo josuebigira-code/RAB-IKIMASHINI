@@ -9,6 +9,8 @@ urlpatterns = [
     path("book/<int:pk>/", views.create, name="create"),
     path("my/", views.my_bookings, name="my_bookings"),
     path("<int:pk>/cancel/", views.customer_cancel, name="cancel"),
+    path("<int:pk>/pay/", views.customer_pay, name="pay"),
+    path("<int:pk>/rate/", views.customer_rate, name="rate"),
     # Owner
     path("owner/", views.owner_bookings, name="owner_list"),
     path("<int:pk>/accept/", views.owner_accept, name="accept"),

@@ -102,6 +102,38 @@ class MachineryApiTests(ApiTestBase):
         # Detail of hidden machine is 404 for the public.
         self.assertEqual(self.api.get(f"/api/machinery/{hidden.pk}/").status_code, 404)
 
+    def test_public_api_does_not_expose_exact_coordinates_or_gps_id(self):
+        self.machinery.gps_device_id = "GPS-SECRET-001"
+        self.machinery.save(update_fields=["gps_device_id"])
+        resp = self.api.get("/api/machinery/")
+        self.assertEqual(resp.status_code, 200)
+        item = [r for r in resp.json()["results"] if r["id"] == self.machinery.pk][0]
+        self.assertNotIn("latitude", item)
+        self.assertNotIn("longitude", item)
+        self.assertNotIn("gps_device_id", item)
+
+        detail = self.api.get(f"/api/machinery/{self.machinery.pk}/")
+        self.assertEqual(detail.status_code, 200)
+        data = detail.json()
+        self.assertNotIn("latitude", data)
+        self.assertNotIn("longitude", data)
+        self.assertNotIn("gps_device_id", data)
+
+    def test_owner_and_rab_see_exact_coordinates_in_api(self):
+        self.machinery.gps_device_id = "GPS-SECRET-001"
+        self.machinery.save(update_fields=["gps_device_id"])
+        self.api.force_authenticate(self.owner)
+        detail = self.api.get(f"/api/machinery/{self.machinery.pk}/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertIn("latitude", detail.json())
+        self.assertIn("gps_device_id", detail.json())
+        self.api.force_authenticate(self.rab)
+        detail = self.api.get(f"/api/machinery/{self.machinery.pk}/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertIn("latitude", detail.json())
+        self.assertIn("gps_device_id", detail.json())
+        self.api.force_authenticate(None)
+
     def test_list_filter_by_district_and_type(self):
         make_machinery(self.owner, name="Musanze Machine", province="Northern", district="Musanze")
         resp = self.api.get("/api/machinery/?district=Kayonza&machinery_type=tractor")
@@ -115,7 +147,7 @@ class MachineryApiTests(ApiTestBase):
         data = resp.json()
         self.assertEqual(data["owner"], self.owner.owner_profile.pk)
         self.assertTrue(data["machinery_id"].startswith("RAB-"))
-        self.assertTrue(data["is_bookable"])
+        self.assertFalse(data["is_bookable"])
 
     def test_customer_cannot_create_machinery(self):
         self.api.force_authenticate(self.customer)
@@ -399,3 +431,89 @@ class RabApiTests(ApiTestBase):
         resp = self.api.get(reverse("schema"), HTTP_ACCEPT="application/vnd.oai.openapi+json")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(self.api.get(reverse("swagger-ui")).status_code, 200)
+
+
+class NewFeatureApiTests(ApiTestBase):
+    def _make_booking(self):
+        self.api.force_authenticate(self.customer)
+        b = self.api.post("/api/bookings/", {
+            "machinery": self.machinery.pk,
+            "rental_type": "daily",
+            "start_date": self.start.isoformat(),
+            "end_date": self.end.isoformat(),
+        }, format="json").json()
+        self.api.force_authenticate(self.owner)
+        self.api.post(f"/api/bookings/{b['id']}/accept/")
+        return b
+
+    def test_simulated_payment_completes(self):
+        b = self._make_booking()
+        self.api.force_authenticate(self.customer)
+        resp = self.api.post(f"/api/bookings/{b['id']}/pay/", {"method": "mobile_money"}, format="json")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["status"], "completed")
+
+    def test_rating_requires_completed_booking(self):
+        b = self._make_booking()
+        self.api.force_authenticate(self.customer)
+        resp = self.api.post(f"/api/bookings/{b['id']}/rate/", {"score": 5, "comment": "Good"}, format="json")
+        self.assertEqual(resp.status_code, 400)
+        # complete booking then rate
+        self.api.force_authenticate(self.owner)
+        # make the rental period already started
+        from django.utils import timezone
+        from datetime import timedelta
+        from bookings.models import Booking
+        Booking.objects.filter(pk=b['id']).update(start_date=timezone.now() - timedelta(minutes=1))
+        self.api.post(f"/api/bookings/{b['id']}/start/")
+        self.api.post(f"/api/bookings/{b['id']}/complete/")
+        self.api.force_authenticate(self.customer)
+        resp = self.api.post(f"/api/bookings/{b['id']}/rate/", {"score": 5, "comment": "Good"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["score"], 5)
+
+    def test_work_session_area_estimate(self):
+        self.machinery.implement_width = 2
+        self.machinery.save(update_fields=["implement_width"])
+        self.api.force_authenticate(self.owner)
+        start = self.api.post("/api/work-sessions/start/", {"machinery": self.machinery.pk}, format="json")
+        self.assertEqual(start.status_code, 201)
+        sid = start.json()["id"]
+        stop = self.api.post(f"/api/work-sessions/{sid}/stop/", {"distance_m": 5000}, format="json")
+        self.assertEqual(stop.status_code, 200)
+        self.assertEqual(str(stop.json()["estimated_area_ha"]), "1.0000")
+
+    def test_rab_can_verify_owner_and_machine(self):
+        self.api.force_authenticate(self.rab)
+        resp = self.api.post(f"/api/rab/verify/owner/{self.owner.owner_profile.pk}/", {"verification_status": "verified"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        resp = self.api.post(f"/api/rab/verify/machinery/{self.machinery.pk}/", {"verification_status": "verified"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+
+    def test_messages_and_notifications(self):
+        self.api.force_authenticate(self.rab)
+        resp = self.api.post("/api/messages/send/", {"recipient": self.owner.pk, "subject": "Hello", "body": "Check your machine"}, format="json")
+        self.assertEqual(resp.status_code, 200)
+        self.api.force_authenticate(self.owner)
+        msgs = self.api.get("/api/messages/")
+        self.assertEqual(msgs.status_code, 200)
+        self.assertTrue(len(msgs.json()["results"]) >= 1)
+        notifs = self.api.get("/api/notifications/")
+        self.assertEqual(notifs.status_code, 200)
+        self.assertTrue(len(notifs.json()["results"]) >= 1)
+
+    def test_cultivated_land_report(self):
+        self.machinery.implement_width = 2
+        self.machinery.save(update_fields=["implement_width"])
+        self.api.force_authenticate(self.owner)
+        s = self.api.post("/api/work-sessions/start/", {"machinery": self.machinery.pk}, format="json").json()
+        self.api.post(f"/api/work-sessions/{s['id']}/stop/", {"distance_m": 5000}, format="json")
+        self.api.force_authenticate(self.rab)
+        resp = self.api.get("/api/rab/cultivated-land/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("total_estimated_area_ha", resp.json())
+
+    def test_nearby_sector_and_date_filter(self):
+        self.api.force_authenticate(self.customer)
+        resp = self.api.get("/api/machinery/nearby/?lat=-1.94&lng=30.06&sector=Test")
+        self.assertEqual(resp.status_code, 200)

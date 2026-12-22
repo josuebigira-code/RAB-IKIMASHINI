@@ -59,7 +59,9 @@ def rab_statistics():
 def owner_statistics(owner):
     """Counts for one machinery owner dashboard."""
     machines = owner.machinery.all()
+    from django.db.models import Sum
     bookings = Booking.objects.filter(machinery__owner=owner)
+    income_total = bookings.filter(status=Booking.Status.COMPLETED).aggregate(t=Sum("total_amount"))["t"] or 0
     return {
         "total_machinery": machines.count(),
         "available_machinery": sum(1 for m in machines if m.is_bookable),
@@ -71,6 +73,7 @@ def owner_statistics(owner):
             machinery__owner=owner
         ).exclude(status="resolved").count(),
         "machines_with_location": machines.filter(latitude__isnull=False).count(),
+        "income_total": income_total,
     }
 
 

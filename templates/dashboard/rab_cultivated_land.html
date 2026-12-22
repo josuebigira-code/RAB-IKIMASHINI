@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Cultivated Land Estimate | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h1 class="h3 text-rab mb-3"><i class="bi bi-rulers me-2"></i>Estimated cultivated land</h1>
+  <form method="get" class="mb-3 d-flex gap-2 flex-wrap">
+    <input type="text" name="district" value="{{ district }}" class="form-control" style="max-width: 200px;" placeholder="District (optional)">
+    <input type="number" name="year" value="{{ request.GET.year }}" class="form-control" style="max-width: 120px;" placeholder="Year">
+    <button type="submit" class="btn btn-rab">Filter</button>
+  </form>
+  <p class="fw-bold">Total estimated area: {{ total }} ha</p>
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Machinery ID</th><th>Name</th><th>District</th><th>Estimated area (ha)</th><th>Plot size in booking (ha)</th></tr></thead>
+        <tbody>
+          {% for row in by_machine %}
+          <tr>
+            <td><code>{{ row.machinery__machinery_id }}</code></td>
+            <td>{{ row.machinery__name }}</td>
+            <td>{{ row.machinery__district }}</td>
+            <td>{{ row.area }}</td>
+            <td>{{ row.booking__land_area_ha|default:"—" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4"><div class="empty-state py-4"><p class="mb-0">No work sessions recorded yet.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

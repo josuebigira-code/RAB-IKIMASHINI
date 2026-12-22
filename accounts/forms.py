@@ -34,6 +34,13 @@ class RegistrationForm(UserCreationForm):
         help_text="Optional. Only used for machinery owner accounts.",
         widget=forms.TextInput(TEXT_INPUT),
     )
+    national_id = forms.CharField(
+        max_length=30,
+        required=False,
+        label="National ID",
+        help_text="Required for machinery owners. Kept private to RAB.",
+        widget=forms.TextInput(TEXT_INPUT),
+    )
 
     class Meta:
         model = User
@@ -82,6 +89,7 @@ class RegistrationForm(UserCreationForm):
             if user.role == User.Role.OWNER:
                 owner = MachineryOwner.objects.get_or_create(user=user)[0]
                 owner.organization_name = self.cleaned_data.get("organization_name", "")
+                owner.national_id = self.cleaned_data.get("national_id", "")
                 owner.save()
             elif user.role == User.Role.CUSTOMER:
                 Customer.objects.get_or_create(user=user)
@@ -106,6 +114,7 @@ class ProfileForm(forms.ModelForm):
     cell = forms.CharField(max_length=80, widget=forms.TextInput(TEXT_INPUT))
     address = forms.CharField(max_length=255, required=False, widget=forms.TextInput(TEXT_INPUT))
     organization_name = forms.CharField(max_length=150, required=False, widget=forms.TextInput(TEXT_INPUT), label="Organization / cooperative name")
+    national_id = forms.CharField(max_length=30, required=False, widget=forms.TextInput(TEXT_INPUT), label="National ID")
 
     class Meta:
         model = UserProfile
@@ -121,8 +130,10 @@ class ProfileForm(forms.ModelForm):
                 self.fields[name].initial = getattr(profile, name, "")
             if user.is_owner():
                 self.fields["organization_name"].initial = user.owner_profile.organization_name
+                self.fields["national_id"].initial = user.owner_profile.national_id
             else:
                 self.fields.pop("organization_name")
+                self.fields.pop("national_id")
 
     def clean_email(self):
         email = self.cleaned_data["email"].lower()
@@ -150,5 +161,7 @@ class ProfileForm(forms.ModelForm):
             if user.is_owner() and "organization_name" in self.cleaned_data:
                 owner = user.owner_profile
                 owner.organization_name = self.cleaned_data["organization_name"]
-                owner.save(update_fields=["organization_name"])
+                if "national_id" in self.cleaned_data:
+                    owner.national_id = self.cleaned_data["national_id"]
+                owner.save(update_fields=["organization_name", "national_id"])
         return profile

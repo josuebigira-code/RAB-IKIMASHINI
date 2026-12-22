@@ -37,6 +37,7 @@
                 {{ form.longitude }}
               </div>
               <p class="small text-muted">Tip: get coordinates from your phone map app, or click the map below after choosing a machine.</p>
+              <button type="button" id="use-my-location" class="btn btn-outline-rab w-100 mb-2"><i class="bi bi-geo me-1"></i>Use my current location</button>
               <button type="submit" class="btn btn-rab w-100"><i class="bi bi-save me-1"></i>Save location</button>
             </form>
           {% else %}
@@ -144,6 +145,16 @@ Body:
 {% block extra_js %}
 <script>
   (function () {
+    var btn = document.getElementById("use-my-location");
+    if (btn) {
+      btn.addEventListener("click", function () {
+        if (!navigator.geolocation) { alert("This browser does not support geolocation."); return; }
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          document.getElementById("id_latitude").value = pos.coords.latitude.toFixed(6);
+          document.getElementById("id_longitude").value = pos.coords.longitude.toFixed(6);
+        }, function () { alert("Location permission was refused or unavailable."); });
+      });
+    }
     var el = document.getElementById("location-points");
     if (!el) return;
     var points = JSON.parse(el.textContent);

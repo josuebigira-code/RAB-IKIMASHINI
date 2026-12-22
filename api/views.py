@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from django.db.models import Count
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -9,8 +10,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from accounts.models import MachineryOwner
-from bookings.models import Booking
+from accounts.models import MachineryOwner, Message, Notification, User
+from bookings.models import Booking, Payment, Rating, WorkSession
 from bookings.services import (
     BookingError,
     accept_booking,
@@ -42,6 +43,9 @@ from .serializers import (
     MachineryCategorySerializer,
     MachineryLocationSerializer,
     MachinerySerializer,
+    PaymentSerializer,
+    RatingSerializer,
+    WorkSessionSerializer,
     MaintenanceCreateSerializer,
     MaintenanceSerializer,
     MaintenanceStatusSerializer,
@@ -152,7 +156,7 @@ class MachineryViewSet(
         return queryset
 
     def perform_create(self, serializer):
-        machinery = serializer.save(owner=self.request.user.owner_profile)
+        machinery = serializer.save(owner=self.request.user.owner_profile, verification_status="pending")
         from machinery.models import RentalPrice
 
         RentalPrice.objects.create(
@@ -243,6 +247,8 @@ class NearbyMachineryView(APIView):
             machinery_type=params.get("machinery_type"),
             category_id=params.get("category"),
             max_daily_price=params.get("max_daily_price"),
+            sector=params.get("sector"),
+            date=params.get("date"),
         )
         data = []
         for item in results[:100]:
@@ -261,6 +267,8 @@ class NearbyMachineryView(APIView):
                     "distance_note": "Approximate straight-line distance, not road distance.",
                     "district": m.district,
                     "province": m.province,
+                    "approx_lat": round(float(m.latitude), 2),
+                    "approx_lng": round(float(m.longitude), 2),
                     "daily_price": str(m.daily_price),
                     "weekly_price": str(m.weekly_price),
                     # General area only. Exact coordinates are not public.
@@ -425,6 +433,10 @@ class BookingViewSet(
                 data["start_date"],
                 data["end_date"],
                 data.get("note", ""),
+                land_location=data.get("land_location", ""),
+                land_latitude=data.get("land_latitude"),
+                land_longitude=data.get("land_longitude"),
+                land_area_ha=data.get("land_area_ha"),
             )
         except BookingError as exc:
             raise ValidationError({"detail": str(exc)})
@@ -606,3 +618,192 @@ class RABReportsView(APIView):
                 "machinery_by_type": stats["by_type"],
             }
         )
+
+
+# ---------------------------------------------------------------- RAB verification
+from django.shortcuts import get_object_or_404 as _go4
+
+class RABVerifyMachineryView(APIView):
+    permission_classes = [IsRABAdmin]
+
+    def post(self, request, pk):
+        machinery = _go4(Machinery, pk=pk)
+        new_status = request.data.get("verification_status", "verified")
+        if new_status not in ("pending", "verified", "rejected"):
+            raise ValidationError({"verification_status": "Invalid value."})
+        machinery.verification_status = new_status
+        machinery.verified_at = timezone.now() if new_status == "verified" else machinery.verified_at
+        machinery.verified_by = request.user if new_status == "verified" else machinery.verified_by
+        machinery.save(update_fields=["verification_status", "verified_at", "verified_by", "updated_at"])
+        from .serializers import MachinerySerializer
+        return Response(MachinerySerializer(machinery, context={"request": request}).data)
+
+
+class RABVerifyOwnerView(APIView):
+    permission_classes = [IsRABAdmin]
+
+    def post(self, request, pk):
+        owner = _go4(MachineryOwner, pk=pk)
+        new_status = request.data.get("verification_status", "verified")
+        if new_status not in ("pending", "verified", "rejected"):
+            raise ValidationError({"verification_status": "Invalid value."})
+        owner.verification_status = new_status
+        owner.verified_at = timezone.now() if new_status == "verified" else owner.verified_at
+        owner.verified_by = request.user if new_status == "verified" else owner.verified_by
+        owner.save(update_fields=["verification_status", "verified_at", "verified_by"])
+        from .serializers import OwnerInfoSerializer
+        return Response(OwnerInfoSerializer(owner).data)
+
+
+# ---------------------------------------------------------------- simulated payment
+class BookingPayView(APIView):
+    permission_classes = [IsCustomerRole]
+
+    def post(self, request, pk):
+        booking = get_object_or_404(Booking, pk=pk)
+        if booking.customer.user_id != request.user.id:
+            raise PermissionDenied("You can only pay for your own bookings.")
+        if booking.status not in (Booking.Status.CONFIRMED, Booking.Status.ONGOING, Booking.Status.COMPLETED):
+            raise ValidationError({"detail": "Payment is allowed only for confirmed or completed bookings."})
+        payment, created = Payment.objects.get_or_create(
+            booking=booking,
+            defaults={"amount": booking.total_amount, "method": request.data.get("method", "mobile_money"), "status": "pending"},
+        )
+        payment.status = "completed"
+        payment.method = request.data.get("method", payment.method)
+        payment.reference = request.data.get("reference", payment.reference or ("SIM-" + booking.booking_id))
+        payment.save()
+        Notification.objects.create(
+            user=booking.customer.user,
+            title="Payment received",
+            message="Simulated payment of %s RWF for booking %s was completed." % (payment.amount, booking.booking_id),
+            channel="sms",
+        )
+        from .serializers import PaymentSerializer
+        return Response(PaymentSerializer(payment).data)
+
+
+# ---------------------------------------------------------------- customer rating
+class BookingRateView(APIView):
+    permission_classes = [IsCustomerRole]
+
+    def post(self, request, pk):
+        booking = get_object_or_404(Booking, pk=pk)
+        if booking.customer.user_id != request.user.id:
+            raise PermissionDenied("You can only rate your own bookings.")
+        if booking.status != Booking.Status.COMPLETED:
+            raise ValidationError({"detail": "You can rate a booking only after it is completed."})
+        serializer = RatingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        rating, created = Rating.objects.update_or_create(
+            booking=booking,
+            defaults={
+                "customer": request.user.customer_profile,
+                "score": serializer.validated_data["score"],
+                "comment": serializer.validated_data.get("comment", ""),
+            },
+        )
+        return Response({"id": rating.id, "score": rating.score, "comment": rating.comment})
+
+
+# ---------------------------------------------------------------- work sessions
+class WorkSessionStartView(APIView):
+    permission_classes = [IsOwnerRole]
+
+    def post(self, request):
+        machinery_pk = request.data.get("machinery")
+        booking_pk = request.data.get("booking")
+        machinery = get_object_or_404(Machinery, pk=machinery_pk)
+        if machinery.owner.user_id != request.user.id:
+            raise PermissionDenied("You can only start work on your own machinery.")
+        booking = None
+        if booking_pk:
+            booking = get_object_or_404(Booking, pk=booking_pk)
+        session = WorkSession.objects.create(
+            machinery=machinery,
+            booking=booking,
+            start_time=timezone.now(),
+            is_active=True,
+        )
+        from .serializers import WorkSessionSerializer
+        return Response(WorkSessionSerializer(session).data, status=status.HTTP_201_CREATED)
+
+
+class WorkSessionStopView(APIView):
+    permission_classes = [IsOwnerRole]
+
+    def post(self, request, pk):
+        session = get_object_or_404(WorkSession, pk=pk)
+        if session.machinery.owner.user_id != request.user.id:
+            raise PermissionDenied("You can only stop your own work sessions.")
+        distance = request.data.get("distance_m")
+        session.stop(end_time=timezone.now(), distance_m=distance)
+        from .serializers import WorkSessionSerializer
+        return Response(WorkSessionSerializer(session).data)
+
+
+# ---------------------------------------------------------------- messages
+class MessageListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = Message.objects.filter(recipient=request.user).order_by("-created_at")
+        data = [
+            {"id": m.id, "subject": m.subject, "body": m.body, "sender": m.sender.username,
+             "created_at": m.created_at, "is_read": m.is_read}
+            for m in qs[:100]
+        ]
+        return Response({"results": data})
+
+
+class MessageSendView(APIView):
+    permission_classes = [IsRABAdmin]
+
+    def post(self, request):
+        recipient_id = request.data.get("recipient")
+        recipient = get_object_or_404(User, pk=recipient_id)
+        subject = (request.data.get("subject") or "").strip()
+        body = (request.data.get("body") or "").strip()
+        if not subject or not body:
+            raise ValidationError({"detail": "Subject and body are required."})
+        msg = Message.objects.create(sender=request.user, recipient=recipient, subject=subject, body=body)
+        Notification.objects.create(
+            user=recipient,
+            title=subject,
+            message=body,
+            channel="sms",
+        )
+        return Response({"id": msg.id, "subject": msg.subject})
+
+
+# ---------------------------------------------------------------- notifications
+class NotificationListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = Notification.objects.filter(user=request.user).order_by("-created_at")
+        data = [{"id": n.id, "title": n.title, "message": n.message, "channel": n.channel,
+                 "created_at": n.created_at, "is_read": n.is_read} for n in qs[:100]]
+        return Response({"results": data})
+
+
+# ---------------------------------------------------------------- cultivated land estimate
+class CultivatedLandReportView(APIView):
+    permission_classes = [IsRABAdmin]
+
+    def get(self, request):
+        from django.db.models import Sum
+        qs = WorkSession.objects.filter(estimated_area_ha__isnull=False)
+        district = request.query_params.get("district")
+        if district:
+            qs = qs.filter(machinery__district=district)
+        year = request.query_params.get("year")
+        if year:
+            qs = qs.filter(start_time__year=year)
+        total = qs.aggregate(total=Sum("estimated_area_ha"))["total"] or 0
+        by_machine = list(
+            qs.values("machinery__machinery_id", "machinery__name", "machinery__district")
+            .annotate(area=Sum("estimated_area_ha"))
+            .order_by("-area")[:50]
+        )
+        return Response({"total_estimated_area_ha": total, "by_machine": by_machine})

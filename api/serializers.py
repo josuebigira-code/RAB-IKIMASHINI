@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from accounts.models import MachineryOwner
 from accounts.rwanda import DISTRICT_PROVINCE
-from bookings.models import Booking
+from bookings.models import Booking, Payment, Rating, WorkSession
 from bookings.services import BookingError, calculate_rental_cost
 from machinery.models import Machinery, MachineryCategory, RentalPrice
 from maintenance.models import MaintenanceRecord
@@ -43,12 +43,15 @@ class OwnerInfoSerializer(serializers.ModelSerializer):
     sector = serializers.CharField(source="user.profile.sector", read_only=True)
     cell = serializers.CharField(source="user.profile.cell", read_only=True)
     machinery_count = serializers.IntegerField(read_only=True)
+    national_id = serializers.CharField(read_only=True)
+    verification_status = serializers.CharField(read_only=True)
 
     class Meta:
         model = MachineryOwner
         fields = (
             "id", "full_name", "username", "email", "phone", "organization_name",
             "province", "district", "sector", "cell", "machinery_count", "created_at",
+            "national_id", "verification_status",
         )
 
 
@@ -66,6 +69,21 @@ class MachinerySerializer(serializers.ModelSerializer):
     operational_status_display = serializers.CharField(source="get_operational_status_display", read_only=True)
     is_bookable = serializers.BooleanField(read_only=True)
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        privileged = False
+        if user is not None and getattr(user, "is_authenticated", False):
+            if getattr(user, "is_rab_admin", lambda: False)():
+                privileged = True
+            elif getattr(user, "is_owner", lambda: False)() and getattr(instance.owner, "user_id", None) == user.id:
+                privileged = True
+        if not privileged:
+            for field in ("latitude", "longitude", "gps_device_id"):
+                data.pop(field, None)
+        return data
+
     class Meta:
         model = Machinery
         fields = (
@@ -73,9 +91,9 @@ class MachinerySerializer(serializers.ModelSerializer):
             "machinery_type_display", "registration_number", "description", "manufacturer",
             "model", "year_of_manufacture", "photo", "owner", "owner_name",
             "province", "district", "sector", "cell", "latitude", "longitude",
-            "gps_device_id", "daily_price", "weekly_price", "is_available",
+            "gps_device_id", "daily_price", "weekly_price", "hourly_price", "price_per_hectare", "is_available",
             "operational_status", "operational_status_display", "is_bookable",
-            "registration_date", "updated_at",
+            "implement_width", "verification_status", "registration_date", "updated_at",
         )
         read_only_fields = ("machinery_id", "owner", "registration_date", "updated_at", "gps_device_id")
 
@@ -184,8 +202,10 @@ class BookingSerializer(serializers.ModelSerializer):
         fields = (
             "id", "booking_id", "machinery", "machinery_id", "machinery_name",
             "machinery_district", "customer_name", "rental_type", "rental_type_display",
-            "start_date", "end_date", "daily_price", "weekly_price", "total_amount",
+            "start_date", "end_date", "daily_price", "weekly_price", "hourly_price", "price_per_hectare", "total_amount",
             "status", "status_display", "note", "rejection_reason",
+            "land_location", "land_latitude", "land_longitude", "land_area_ha",
+            "hourly_price", "price_per_hectare",
             "created_at", "updated_at", "status_changed_at",
         )
         read_only_fields = fields
@@ -197,6 +217,12 @@ class BookingCreateSerializer(serializers.Serializer):
     start_date = serializers.DateTimeField()
     end_date = serializers.DateTimeField()
     note = serializers.CharField(required=False, allow_blank=True, default="")
+    land_location = serializers.CharField(required=False, allow_blank=True, default="")
+    land_latitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    land_longitude = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    land_area_ha = serializers.DecimalField(max_digits=10, decimal_places=4, required=False, allow_null=True)
+    hourly_price = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, allow_null=True)
+    price_per_hectare = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, allow_null=True)
 
     def validate(self, attrs):
         if attrs["end_date"] <= attrs["start_date"]:
@@ -242,3 +268,24 @@ class MaintenanceCreateSerializer(serializers.Serializer):
 class MaintenanceStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=MaintenanceRecord.Status.choices)
     resolution_notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Payment
+        fields = ("id", "booking", "amount", "method", "status", "reference", "created_at", "updated_at")
+        read_only_fields = ("id", "booking", "amount", "created_at", "updated_at")
+
+
+class RatingSerializer(serializers.Serializer):
+    score = serializers.IntegerField(min_value=1, max_value=5)
+    comment = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class WorkSessionSerializer(serializers.ModelSerializer):
+    machinery_id = serializers.CharField(source="machinery.machinery_id", read_only=True)
+
+    class Meta:
+        model = WorkSession
+        fields = ("id", "machinery", "machinery_id", "booking", "start_time", "end_time", "distance_m", "estimated_area_ha", "is_active", "created_at")
+        read_only_fields = ("id", "estimated_area_ha", "created_at")

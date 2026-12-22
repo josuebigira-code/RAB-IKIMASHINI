@@ -31,6 +31,7 @@
               <tr><th>Customer note</th><td>{{ booking.note|default:"No note."|linebreaksbr }}</td></tr>
               {% if booking.rejection_reason %}<tr><th>Rejection reason</th><td>{{ booking.rejection_reason }}</td></tr>{% endif %}
               <tr><th>Created</th><td>{{ booking.created_at|date:"d M Y H:i" }}</td></tr>
+              {% if booking.land_location %}<tr><th>Land location</th><td>{{ booking.land_location }}{% if booking.land_latitude %} ({{ booking.land_latitude }}, {{ booking.land_longitude }}){% endif %}</td></tr>{% endif %}
             </tbody>
           </table>
           <p class="small text-muted mb-0">The agreed prices are saved with this booking. Later price changes by the owner do not change this booking.</p>
@@ -38,6 +39,45 @@
       </div>
     </div>
     <div class="col-lg-5">
+      {% if is_customer %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Payment (simulated)</div>
+        <div class="card-body">
+          {% if payment %}
+            <p class="mb-2">Status: <span class="badge bg-success">{{ payment.get_status_display }}</span></p>
+            <p class="small mb-2">Amount: {{ payment.amount|floatformat:0 }} RWF &middot; Method: {{ payment.get_method_display }}<br>Reference: {{ payment.reference }}</p>
+          {% else %}
+            <p class="small text-muted">No payment yet. Payment is simulated only; no real mobile money is used.</p>
+            {% if booking.status == 'confirmed' or booking.status == 'ongoing' or booking.status == 'completed' %}
+            <form method="post" action="{% url 'bookings:pay' booking.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-rab btn-sm">Pay {{ booking.total_amount|floatformat:0 }} RWF (simulated)</button>
+            </form>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+      {% if is_customer and booking.status == 'completed' %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Rate this service</div>
+        <div class="card-body">
+          {% if rating %}
+            <p class="mb-0">Your rating: <strong>{{ rating.score }}/5</strong>{% if rating.comment %} &middot; {{ rating.comment }}{% endif %}</p>
+          {% else %}
+          <form method="post" action="{% url 'bookings:rate' booking.pk %}">
+            {% csrf_token %}
+            <label class="form-label small" for="rate-score">Score (1 to 5)</label>
+            <select id="rate-score" name="score" class="form-select form-select-sm mb-2">
+              <option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - Fair</option><option value="2">2 - Poor</option><option value="1">1 - Bad</option>
+            </select>
+            <input type="text" name="comment" class="form-control form-control-sm mb-2" placeholder="Comment (optional)">
+            <button type="submit" class="btn btn-outline-rab btn-sm">Send rating</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
       <div class="card border-0 shadow-sm">
         <div class="card-header bg-white fw-semibold">Status history</div>
         <div class="card-body">

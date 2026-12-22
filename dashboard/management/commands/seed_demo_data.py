@@ -44,6 +44,7 @@ class Command(BaseCommand):
             ("Ploughing Machinery", "Ploughs and disc harrows."),
             ("Harvesters", "Crop harvesting machinery."),
             ("Sprayers", "Crop protection spraying equipment."),
+            ("Water Pumps", "Water pumping machines for irrigation."),
         ]:
             categories[name], _ = MachineryCategory.objects.get_or_create(
                 name=name, defaults={"description": description}
@@ -134,6 +135,15 @@ class Command(BaseCommand):
             sector="Sample Sector", cell="Sample Cell",
             latitude=Decimal("-1.499800"), longitude=Decimal("29.634900"),
             daily_price=Decimal("80000.00"), weekly_price=Decimal("450000.00"),
+        )
+        m6 = sample_machine(
+            name="SAMPLE Water Pump F", category=categories["Water Pumps"],
+            machinery_type=Machinery.Type.WATER_PUMP, registration_number="SAMPLE-REG-006",
+            manufacturer="SampleMake", model="WP-4", year_of_manufacture=2022,
+            owner=owner1.owner_profile, province="Eastern", district="Kayonza",
+            sector="Sample Sector", cell="Sample Cell",
+            latitude=Decimal("-1.883300"), longitude=Decimal("30.616700"),
+            daily_price=Decimal("25000.00"), weekly_price=Decimal("130000.00"),
         )
 
         # Manual location records by the owners (these are sample coordinates, not GPS data).

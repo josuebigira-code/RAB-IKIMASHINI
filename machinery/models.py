@@ -34,6 +34,7 @@ class MachineryCategory(models.Model):
 class Machinery(models.Model):
     class Type(models.TextChoices):
         TRACTOR = "tractor", "Tractor"
+        WATER_PUMP = "water_pump", "Water Pumping Machine"
         POWER_TILLER = "power_tiller", "Power Tiller"
         CULTIVATOR = "cultivator", "Cultivator"
         PLOUGH = "plough", "Ploughing Machinery"
@@ -57,7 +58,8 @@ class Machinery(models.Model):
         Status.UNAVAILABLE,
     }
     # States from which a new booking can be accepted.
-    BOOKABLE_STATUSES = {Status.AVAILABLE, Status.IDLE, Status.BOOKED}
+    # A working machine may still be booked for future, non-overlapping dates.
+    BOOKABLE_STATUSES = {Status.AVAILABLE, Status.IDLE, Status.BOOKED, Status.WORKING}
 
     machinery_id = models.CharField(
         max_length=30, unique=True, editable=False, blank=True,
@@ -93,6 +95,24 @@ class Machinery(models.Model):
         max_length=64, blank=True,
         help_text="Identifier of an installed GPS tracker, if any.",
     )
+    implement_width = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(0)],
+        help_text="Width of the working implement in metres, used to estimate cultivated area.",
+    )
+    VERIFICATION_CHOICES = [
+        ("pending", "Pending verification"),
+        ("verified", "Verified"),
+        ("rejected", "Rejected"),
+    ]
+    verification_status = models.CharField(
+        max_length=20, choices=VERIFICATION_CHOICES, default="verified", db_index=True
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="verified_machinery",
+    )
     daily_price = models.DecimalField(
         max_digits=12, decimal_places=2, validators=[MinValueValidator(0)],
         help_text="Daily rental price in RWF.",
@@ -100,6 +120,14 @@ class Machinery(models.Model):
     weekly_price = models.DecimalField(
         max_digits=12, decimal_places=2, validators=[MinValueValidator(0)],
         help_text="Weekly rental price in RWF.",
+    )
+    hourly_price = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)],
+        help_text="Hourly rental price in RWF (optional).",
+    )
+    price_per_hectare = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)],
+        help_text="Price per hectare in RWF (optional).",
     )
     is_available = models.BooleanField(
         default=True, help_text="Owner switch: offer this machine for rental."
@@ -160,7 +188,11 @@ class Machinery(models.Model):
     @property
     def is_bookable(self):
         """True when a customer may send a new booking request."""
-        return self.is_available and self.operational_status in self.BOOKABLE_STATUSES
+        return (
+            self.is_available
+            and self.operational_status in self.BOOKABLE_STATUSES
+            and self.verification_status == "verified"
+        )
 
     @property
     def is_blocked(self):
@@ -204,6 +236,8 @@ class RentalPrice(models.Model):
     )
     daily_price = models.DecimalField(max_digits=12, decimal_places=2)
     weekly_price = models.DecimalField(max_digits=12, decimal_places=2)
+    hourly_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    price_per_hectare = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     effective_from = models.DateTimeField(auto_now_add=True, db_index=True)
     set_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
@@ -214,3 +248,18 @@ class RentalPrice(models.Model):
 
     def __str__(self):
         return f"{self.machinery.machinery_id}: {self.daily_price}/{self.weekly_price} RWF"
+
+
+class MachineryAttachment(models.Model):
+    """Extra documents or photos attached to a machine."""
+
+    machinery = models.ForeignKey(Machinery, on_delete=models.CASCADE, related_name="attachments")
+    title = models.CharField(max_length=150, blank=True)
+    file = models.FileField(upload_to="machinery/attachments/%Y/%m/")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+
+    def __str__(self):
+        return f"{self.machinery.machinery_id}: {self.title or self.file.name}"

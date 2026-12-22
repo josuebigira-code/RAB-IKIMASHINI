@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Customer, MachineryOwner, User, UserProfile
+from .models import Customer, MachineryOwner, Message, Notification, User, UserProfile
 
 
 @admin.register(User)
@@ -26,3 +26,13 @@ class MachineryOwnerAdmin(admin.ModelAdmin):
 @admin.register(Customer)
 class CustomerAdmin(admin.ModelAdmin):
     list_display = ("__str__", "user", "created_at")
+
+
+@admin.register(Message)
+class MessageAdmin(admin.ModelAdmin):
+    list_display = ("subject", "sender", "recipient", "created_at", "read_at")
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("title", "user", "channel", "created_at", "is_read")

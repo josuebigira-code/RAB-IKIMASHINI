@@ -5,7 +5,7 @@
   <h1 class="h3 text-rab mb-1"><i class="bi bi-geo-alt me-2"></i>Find nearby machinery</h1>
   <p class="text-muted small mb-4">
     Allow the browser to use your location, or choose a district or click the map.
-    Distances are approximate straight-line distances, not road travel distances.
+    Distances are approximate straight-line distances. Use the Directions button for an estimated road route and travel time.
   </p>
 
   <div class="row g-4">
@@ -40,6 +40,14 @@
             <div class="col-12">
               <label class="form-label small" for="nearby-max-price">Max daily price (RWF)</label>
               <input type="number" id="nearby-max-price" class="form-control form-control-sm" min="0" placeholder="Any">
+            </div>
+            <div class="col-6">
+              <label class="form-label small" for="nearby-sector">Sector</label>
+              <input type="text" id="nearby-sector" class="form-control form-control-sm" placeholder="Any">
+            </div>
+            <div class="col-6">
+              <label class="form-label small" for="nearby-date">Date available</label>
+              <input type="date" id="nearby-date" class="form-control form-control-sm">
             </div>
           </div>
           <button type="button" id="nearby-search" class="btn btn-outline-rab w-100 mt-3">
@@ -79,6 +87,7 @@
     }).addTo(map);
     var originMarker = null;
     var resultsLayer = L.layerGroup().addTo(map);
+    var routeLayer = L.layerGroup().addTo(map);
     var resultsEl = document.getElementById("nearby-results");
     var statusEl = document.getElementById("gps-status");
 
@@ -102,9 +111,13 @@
       var type = document.getElementById("nearby-type").value;
       var radius = document.getElementById("nearby-radius").value;
       var maxPrice = document.getElementById("nearby-max-price").value;
+      var sector = document.getElementById("nearby-sector").value;
+      var date = document.getElementById("nearby-date").value;
       if (type) params.set("machinery_type", type);
       if (radius) params.set("radius_km", radius);
       if (maxPrice) params.set("max_daily_price", maxPrice);
+      if (sector) params.set("sector", sector);
+      if (date) params.set("date", date);
 
       fetch("{% url 'api_nearby' %}?" + params.toString(), {
         headers: {"Accept": "application/json"}, credentials: "same-origin"
@@ -120,6 +133,10 @@
         }
         var html = '<div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0">' + data.count + ' machinery found</h2><span class="small text-muted">Approximate straight-line distance</span></div><div class="row g-3">';
         data.results.forEach(function (r) {
+          if (r.approx_lat != null && r.approx_lng != null) {
+            L.circle([r.approx_lat, r.approx_lng], {radius: 3000, color: "#1b6b3a", fillOpacity: 0.15})
+              .addTo(resultsLayer).bindPopup(htmlEscape(r.name) + " (approximate area)");
+          }
           html += '<div class="col-md-6"><div class="card machinery-card">';
           if (r.photo) html += '<img src="' + htmlEscape(r.photo) + '" class="card-img-top" alt="">';
           else html += '<div class="no-photo"><i class="bi bi-tractor"></i></div>';
@@ -129,6 +146,7 @@
             '<p class="small text-muted mb-2">' + htmlEscape(r.machinery_type_display) + ' &middot; ' + htmlEscape(r.district) + '<br>Owner: ' + htmlEscape(r.owner_name) + (r.owner_phone ? ' &middot; ' + htmlEscape(r.owner_phone) : '') + '</p>' +
             '<div class="small mb-3"><span class="price-tag">' + htmlEscape(r.daily_price) + ' RWF</span> / day &middot; <span class="price-tag">' + htmlEscape(r.weekly_price) + ' RWF</span> / week</div>' +
             '<div class="mt-auto d-flex gap-2"><a href="' + htmlEscape(r.url) + '" class="btn btn-sm btn-outline-rab flex-fill">Details</a>' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary flex-fill" onclick="window.nearbyRoute(' + r.approx_lat + ',' + r.approx_lng + ')">Directions</button>' +
             '<a href="' + htmlEscape(r.url) + '" class="btn btn-sm btn-rab flex-fill">View &amp; book</a></div>' +
             '</div></div></div>';
         });
@@ -175,6 +193,23 @@
     map.on("click", function (e) {
       setOrigin(e.latlng.lat, e.latlng.lng, "Selected point on the map");
     });
+
+    window.nearbyRoute = function (destLat, destLng) {
+      if (!originMarker) { statusEl.textContent = "Choose your location first."; return; }
+      var o = originMarker.getLatLng();
+      routeLayer.clearLayers();
+      statusEl.textContent = "Calculating route...";
+      var url = "https://router.project-osrm.org/route/v1/driving/" + o.lng + "," + o.lat + ";" + destLng + "," + destLat + "?overview=full&geometries=geojson";
+      fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.routes || !j.routes.length) { statusEl.textContent = "No route found."; return; }
+        var rt = j.routes[0];
+        var coords = rt.geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
+        L.polyline(coords, {color: "#1b6b3a", weight: 4}).addTo(routeLayer);
+        var km = (rt.distance / 1000).toFixed(1);
+        var mins = Math.round(rt.duration / 60);
+        statusEl.textContent = "Route: " + km + " km, about " + mins + " minutes by road (estimate).";
+      }).catch(function () { statusEl.textContent = "Could not calculate the route."; });
+    };
   })();
 </script>
 {% endblock %}

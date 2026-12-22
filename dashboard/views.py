@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from accounts.decorators import customer_required, owner_required, rab_required
-from accounts.models import MachineryOwner, User
+from accounts.models import Customer, MachineryOwner, User
 from bookings.models import Booking
 from machinery.models import Machinery, MachineryCategory
 from machinery.services import bookable_machinery, machinery_queryset_for_search
@@ -59,7 +59,7 @@ def dashboard_home(request):
 # ---------------------------------------------------------------- customer
 @customer_required
 def customer_dashboard(request):
-    customer = request.user.customer_profile
+    customer, _ = Customer.objects.get_or_create(user=request.user)
     stats = customer_statistics(customer)
     recent_bookings = (
         Booking.objects.filter(customer=customer)
@@ -93,7 +93,7 @@ def customer_dashboard(request):
 # ---------------------------------------------------------------- owner
 @owner_required
 def owner_dashboard(request):
-    owner = request.user.owner_profile
+    owner, _ = MachineryOwner.objects.get_or_create(user=request.user)
     stats = owner_statistics(owner)
     machines = list(owner.machinery.select_related("category").order_by("-registration_date")[:5])
     recent_bookings = (
@@ -433,3 +433,61 @@ def rab_reports_csv(request):
         response.status_code = 400
         response.content = "Unknown report type. Use machinery, owners, bookings or maintenance."
     return response
+
+
+# ---------------------------------------------------------------- system admin
+from accounts.models import User as _User
+
+
+@login_required
+def system_admin(request):
+    if not (request.user.is_superuser or request.user.is_rab_admin()):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied("Only system administrators can access this page.")
+    if request.method == "POST":
+        uid = request.POST.get("user_id")
+        new_role = request.POST.get("role")
+        if uid and new_role in dict(_User.Role.choices):
+            u = _User.objects.filter(pk=uid).first()
+            if u and not u.is_superuser:
+                u.role = new_role
+                u.save(update_fields=["role"])
+                from django.contrib import messages
+                messages.success(request, "Role updated.")
+    users = _User.objects.all().order_by("username")
+    return render(request, "dashboard/system_admin.html", {"users": users, "roles": _User.Role.choices})
+
+
+@rab_required
+def rab_cultivated_land(request):
+    from bookings.models import WorkSession
+    from django.db.models import Sum
+    district = request.GET.get("district", "").strip()
+    year = request.GET.get("year", "").strip()
+    qs = WorkSession.objects.filter(estimated_area_ha__isnull=False)
+    if district:
+        qs = qs.filter(machinery__district__icontains=district)
+    if year:
+        qs = qs.filter(start_time__year=year)
+    total = qs.aggregate(t=Sum("estimated_area_ha"))["t"] or 0
+    by_machine = list(qs.values("machinery__machinery_id", "machinery__name", "machinery__district", "booking__land_area_ha").annotate(area=Sum("estimated_area_ha")).order_by("-area")[:50])
+    return render(request, "dashboard/rab_cultivated_land.html", {"total": total, "by_machine": by_machine, "district": district})
+
+
+@rab_required
+def rab_stations(request):
+    from accounts.models import RABStation
+    stations = RABStation.objects.all()
+    return render(request, "dashboard/rab_stations.html", {"stations": stations})
+
+
+@rab_required
+def rab_planning(request):
+    from accounts.models import DistrictStat, RABStation
+    province = request.GET.get("province", "").strip()
+    qs = DistrictStat.objects.all()
+    if province:
+        qs = qs.filter(province=province)
+    qs = qs.order_by("-total_population")
+    stations = RABStation.objects.all()
+    return render(request, "dashboard/rab_planning.html", {"stats": qs, "stations": stations, "province": province, "provinces": ["Kigali City", "Southern", "Western", "Northern", "Eastern"]})

@@ -24,6 +24,16 @@ urlpatterns = [
     path("rab/machinery/", views.RABMachineryView.as_view(), name="api_rab_machinery"),
     path("rab/owners/", views.RABOwnersView.as_view(), name="api_rab_owners"),
     path("rab/reports/", views.RABReportsView.as_view(), name="api_rab_reports"),
+    path("rab/verify/machinery/<int:pk>/", views.RABVerifyMachineryView.as_view(), name="api_rab_verify_machinery"),
+    path("rab/verify/owner/<int:pk>/", views.RABVerifyOwnerView.as_view(), name="api_rab_verify_owner"),
+    path("rab/cultivated-land/", views.CultivatedLandReportView.as_view(), name="api_cultivated_land"),
+    path("bookings/<int:pk>/pay/", views.BookingPayView.as_view(), name="api_booking_pay"),
+    path("bookings/<int:pk>/rate/", views.BookingRateView.as_view(), name="api_booking_rate"),
+    path("work-sessions/start/", views.WorkSessionStartView.as_view(), name="api_work_session_start"),
+    path("work-sessions/<int:pk>/stop/", views.WorkSessionStopView.as_view(), name="api_work_session_stop"),
+    path("messages/", views.MessageListView.as_view(), name="api_messages"),
+    path("messages/send/", views.MessageSendView.as_view(), name="api_message_send"),
+    path("notifications/", views.NotificationListView.as_view(), name="api_notifications"),
     # ViewSets
     path("", include(router.urls)),
 ]

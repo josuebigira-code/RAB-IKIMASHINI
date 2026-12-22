@@ -18,7 +18,12 @@ class RoleLoginView(LoginView):
     redirect_authenticated_user = True
 
     def get_success_url(self):
-        return reverse("dashboard:home")
+        user = self.request.user
+        if user.is_rab_admin():
+            return reverse("dashboard:rab")
+        if user.is_owner():
+            return reverse("dashboard:owner")
+        return reverse("dashboard:customer")
 
 
 class RoleLogoutView(LogoutView):
@@ -35,7 +40,11 @@ def register(request):
             user = form.save()
             login(request, user)
             messages.success(request, "Your account was created. Welcome!")
-            return redirect("dashboard:home")
+            if user.is_rab_admin():
+                return redirect("dashboard:rab")
+            if user.is_owner():
+                return redirect("dashboard:owner")
+            return redirect("dashboard:customer")
     else:
         form = RegistrationForm()
     return render(request, "accounts/register.html", {"form": form})

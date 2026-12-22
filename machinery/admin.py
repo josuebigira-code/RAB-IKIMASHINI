@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Machinery, MachineryCategory, RentalPrice
+from .models import Machinery, MachineryAttachment, MachineryCategory, RentalPrice
 
 
 @admin.register(MachineryCategory)
@@ -18,6 +18,11 @@ class MachineryAdmin(admin.ModelAdmin):
     list_filter = ("operational_status", "machinery_type", "province", "district", "is_available")
     search_fields = ("machinery_id", "name", "registration_number", "manufacturer")
     readonly_fields = ("machinery_id", "registration_date", "updated_at")
+
+
+@admin.register(MachineryAttachment)
+class MachineryAttachmentAdmin(admin.ModelAdmin):
+    list_display = ("machinery", "title", "uploaded_at")
 
 
 @admin.register(RentalPrice)

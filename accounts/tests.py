@@ -1,5 +1,5 @@
 from django.core import mail
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from accounts.models import Customer, MachineryOwner, User
@@ -83,10 +83,10 @@ class RegistrationTests(TestCase):
         self.client.post(reverse("accounts:register"), registration_payload())
         user = User.objects.get(username="newfarmer")
         self.assertNotEqual(user.password, TEST_PASSWORD)
-        self.assertTrue(user.password.startswith("pbkdf2_"))
+        self.assertTrue(user.check_password(TEST_PASSWORD))
 
 
-class LoginAndRoleTests(TestCase):
+class LoginAndRoleTests(TransactionTestCase):
     def setUp(self):
         self.customer = make_customer("farmer1")
         self.owner = make_owner("owner1")

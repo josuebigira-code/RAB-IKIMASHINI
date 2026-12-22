@@ -8,7 +8,7 @@ from accounts.decorators import customer_required, owner_required
 from machinery.models import Machinery
 
 from .forms import BookingForm
-from .models import Booking
+from .models import Booking, Payment, Rating
 from .services import (
     BookingError,
     accept_booking,
@@ -42,6 +42,10 @@ def create(request, pk):
                     form.cleaned_data["start_date"],
                     form.cleaned_data["end_date"],
                     form.cleaned_data.get("note", ""),
+                    land_location=form.cleaned_data.get("land_location") or "",
+                    land_latitude=form.cleaned_data.get("land_latitude"),
+                    land_longitude=form.cleaned_data.get("land_longitude"),
+                    land_area_ha=form.cleaned_data.get("land_area_ha"),
                 )
             except BookingError as exc:
                 form.add_error(None, str(exc))
@@ -201,8 +205,74 @@ def booking_detail(request, pk):
     )
     if not allowed:
         raise PermissionDenied("You cannot view this booking.")
+    payment = getattr(booking, "payment", None)
+    rating = getattr(booking, "rating", None)
+    try:
+        payment = booking.payment
+    except Exception:
+        payment = None
+    try:
+        rating = booking.rating
+    except Exception:
+        rating = None
     return render(
         request,
         "bookings/booking_detail.html",
-        {"booking": booking, "logs": booking.status_logs.select_related("changed_by")},
+        {
+            "booking": booking,
+            "logs": booking.status_logs.select_related("changed_by"),
+            "is_customer": request.user.is_customer(),
+            "payment": payment,
+            "rating": rating,
+        },
     )
+
+
+# ---------------------------------------------------------------- simulated payment & rating (web)
+@customer_required
+def customer_pay(request, pk):
+    booking = get_object_or_404(Booking, pk=pk)
+    if booking.customer.user_id != request.user.id:
+        raise PermissionDenied("You can only pay for your own bookings.")
+    if booking.status not in {Booking.Status.CONFIRMED, Booking.Status.ONGOING, Booking.Status.COMPLETED}:
+        messages.error(request, "Payment is allowed only for confirmed or completed bookings.")
+        return redirect("bookings:detail", pk=booking.pk)
+    payment, created = Payment.objects.get_or_create(
+        booking=booking, defaults={"amount": booking.total_amount, "method": "mobile_money", "status": "pending"}
+    )
+    payment.status = "completed"
+    payment.method = request.POST.get("method", payment.method)
+    payment.reference = request.POST.get("reference", payment.reference or ("SIM-" + booking.booking_id))
+    payment.save()
+    from accounts.models import Notification
+    Notification.objects.create(
+        user=booking.customer.user, title="Payment received",
+        message="Simulated payment of %s RWF for booking %s was completed." % (payment.amount, booking.booking_id),
+        channel="sms",
+    )
+    messages.success(request, "Simulated payment completed.")
+    return redirect("bookings:detail", pk=booking.pk)
+
+
+@customer_required
+def customer_rate(request, pk):
+    booking = get_object_or_404(Booking, pk=pk)
+    if booking.customer.user_id != request.user.id:
+        raise PermissionDenied("You can only rate your own bookings.")
+    if booking.status != Booking.Status.COMPLETED:
+        messages.error(request, "You can rate a booking only after it is completed.")
+        return redirect("bookings:detail", pk=booking.pk)
+    if request.method == "POST":
+        try:
+            score = int(request.POST.get("score", "0"))
+        except ValueError:
+            score = 0
+        if score < 1 or score > 5:
+            messages.error(request, "Score must be between 1 and 5.")
+            return redirect("bookings:detail", pk=booking.pk)
+        Rating.objects.update_or_create(
+            booking=booking,
+            defaults={"customer": request.user.customer_profile, "score": score, "comment": request.POST.get("comment", "")},
+        )
+        messages.success(request, "Thank you for rating this service.")
+    return redirect("bookings:detail", pk=booking.pk)

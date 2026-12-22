@@ -13,7 +13,7 @@ class BookingForm(forms.ModelForm):
 
     class Meta:
         model = Booking
-        fields = ["rental_type", "start_date", "end_date", "note"]
+        fields = ["rental_type", "start_date", "end_date", "note", "land_location", "land_latitude", "land_longitude", "land_area_ha"]
         widgets = {
             "rental_type": forms.Select({"class": "form-select"}),
             "start_date": forms.DateTimeInput(
@@ -48,7 +48,7 @@ class BookingForm(forms.ModelForm):
                 self.add_error("start_date", "The start date cannot be in the past.")
             elif self.machinery and rental_type:
                 try:
-                    days, total = calculate_rental_cost(self.machinery, rental_type, start, end)
+                    days, total = calculate_rental_cost(self.machinery, rental_type, start, end, land_area_ha=cleaned.get("land_area_ha"))
                     self.estimated_days = days
                     self.estimated_total = total
                 except BookingError as exc:

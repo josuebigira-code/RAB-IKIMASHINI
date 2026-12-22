@@ -86,6 +86,22 @@ class BookingServiceTests(TestCase):
         with self.assertRaises(BookingError):
             self.book()
 
+    def test_working_machinery_can_be_booked_for_future_dates(self):
+        self.machinery.operational_status = Machinery.Status.WORKING
+        self.machinery.is_available = True
+        self.machinery.save()
+        booking = self.book()
+        self.assertEqual(booking.status, Booking.Status.PENDING)
+
+    def test_working_machinery_blocks_overlapping_dates(self):
+        self.machinery.operational_status = Machinery.Status.WORKING
+        self.machinery.is_available = True
+        self.machinery.save()
+        first = self.book()
+        accept_booking(first, self.owner)
+        with self.assertRaises(BookingError):
+            self.book(start=self.start + timedelta(days=1), end=self.end + timedelta(days=1))
+
     def test_overlapping_pending_booking_does_not_block(self):
         self.book()
         second = self.book(customer=self.other_customer)

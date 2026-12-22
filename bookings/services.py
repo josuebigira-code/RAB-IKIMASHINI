@@ -20,7 +20,7 @@ class BookingError(Exception):
     """Raised when a booking action is not allowed."""
 
 
-def calculate_rental_cost(machinery, rental_type, start, end):
+def calculate_rental_cost(machinery, rental_type, start, end, land_area_ha=None):
     """Return (days, total_amount) for a rental window.
 
     Daily rentals charge per started day. Weekly rentals charge per started week.
@@ -31,13 +31,27 @@ def calculate_rental_cost(machinery, rental_type, start, end):
         raise BookingError("The end date must be after the start date.")
     seconds = (end - start).total_seconds()
     days = max(1, math.ceil(seconds / 86400))
-    if rental_type == Booking.RentalType.DAILY:
+    if rental_type == Booking.RentalType.HOURLY:
+        hours = max(1, math.ceil(seconds / 3600))
+        price = machinery.hourly_price
+        if price is None:
+            raise BookingError("This machinery has no hourly price set.")
+        total = Decimal(hours) * price
+    elif rental_type == Booking.RentalType.DAILY:
         total = Decimal(days) * machinery.daily_price
     elif rental_type == Booking.RentalType.WEEKLY:
         weeks = max(1, math.ceil(days / 7))
         total = Decimal(weeks) * machinery.weekly_price
+    elif rental_type == Booking.RentalType.PER_HECTARE:
+        area = land_area_ha
+        price = machinery.price_per_hectare
+        if price is None:
+            raise BookingError("This machinery has no per-hectare price set.")
+        if area is None:
+            raise BookingError("Land area is required for per-hectare rentals.")
+        total = Decimal(str(area)) * price
     else:
-        raise BookingError("Rental type must be daily or weekly.")
+        raise BookingError("Unsupported rental type.")
     return days, total.quantize(Decimal("0.01"))
 
 
@@ -85,20 +99,22 @@ def _refresh_machinery_after_release(machinery, new_status=None):
 
 
 @transaction.atomic
-def create_booking(machinery_pk, customer, rental_type, start, end, note=""):
+def create_booking(machinery_pk, customer, rental_type, start, end, note="", land_location="", land_latitude=None, land_longitude=None, land_area_ha=None):
     """Customer sends a booking request. Creates a PENDING booking."""
     machinery = Machinery.objects.select_for_update().select_related("owner").get(pk=machinery_pk)
     if machinery.has_open_maintenance():
         raise BookingError("This machinery is under maintenance and cannot be booked.")
     if not machinery.is_bookable:
         raise BookingError("This machinery is not available for booking.")
+    if machinery.verification_status != "verified":
+        raise BookingError("This machinery is not verified by RAB yet.")
     if start < timezone.now() - GRACE:
         raise BookingError("The booking start date cannot be in the past.")
     if end <= start:
         raise BookingError("The end date must be after the start date.")
     if overlapping_bookings(machinery, start, end).exists():
         raise BookingError("This machinery is already booked for the selected dates.")
-    _, total = calculate_rental_cost(machinery, rental_type, start, end)
+    _, total = calculate_rental_cost(machinery, rental_type, start, end, land_area_ha=land_area_ha)
     booking = Booking.objects.create(
         machinery=machinery,
         customer=customer,
@@ -107,9 +123,15 @@ def create_booking(machinery_pk, customer, rental_type, start, end, note=""):
         end_date=end,
         daily_price=machinery.daily_price,
         weekly_price=machinery.weekly_price,
+        hourly_price=machinery.hourly_price,
+        price_per_hectare=machinery.price_per_hectare,
         total_amount=total,
         status=Booking.Status.PENDING,
         note=note,
+        land_location=land_location or "",
+        land_latitude=land_latitude,
+        land_longitude=land_longitude,
+        land_area_ha=land_area_ha,
     )
     _log(booking, "", Booking.Status.PENDING, customer.user, "Booking request created")
     return booking

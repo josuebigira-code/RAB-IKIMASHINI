@@ -37,8 +37,8 @@ class MachineryForm(forms.ModelForm):
             "name", "category", "machinery_type", "registration_number", "description",
             "manufacturer", "model", "year_of_manufacture", "photo",
             "province", "district", "sector", "cell", "latitude", "longitude",
-            "gps_device_id", "daily_price", "weekly_price", "is_available",
-            "operational_status",
+            "gps_device_id", "implement_width", "daily_price", "weekly_price", "hourly_price",
+            "price_per_hectare", "is_available", "operational_status",
         ]
         widgets = {
             "name": forms.TextInput(TEXT),
@@ -55,13 +55,18 @@ class MachineryForm(forms.ModelForm):
             "latitude": forms.NumberInput({**TEXT, "step": "any", "placeholder": "-1.944100"}),
             "longitude": forms.NumberInput({**TEXT, "step": "any", "placeholder": "30.061900"}),
             "gps_device_id": forms.TextInput(TEXT),
+            "implement_width": forms.NumberInput({**TEXT, "min": 0, "step": "0.01", "placeholder": "e.g. 2.00"}),
             "daily_price": forms.NumberInput({**TEXT, "min": 0, "step": "1", "placeholder": "e.g. 25000"}),
             "weekly_price": forms.NumberInput({**TEXT, "min": 0, "step": "1", "placeholder": "e.g. 150000"}),
+            "hourly_price": forms.NumberInput({**TEXT, "min": 0, "step": "1", "placeholder": "e.g. 5000"}),
+            "price_per_hectare": forms.NumberInput({**TEXT, "min": 0, "step": "1", "placeholder": "e.g. 30000"}),
             "is_available": forms.CheckboxInput({"class": "form-check-input"}),
         }
         labels = {
             "daily_price": "Daily rental price (RWF)",
             "weekly_price": "Weekly rental price (RWF)",
+            "hourly_price": "Hourly rental price (RWF)",
+            "price_per_hectare": "Price per hectare (RWF)",
             "is_available": "Offer this machine for rental",
             "gps_device_id": "GPS device identifier (if installed)",
             "machinery_type": "Machinery type",

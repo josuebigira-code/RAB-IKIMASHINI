@@ -20,6 +20,15 @@ def report_maintenance(machinery, reported_by, title, description):
     machinery.operational_status = Machinery.Status.MALFUNCTIONING
     machinery.is_available = False
     machinery.save(update_fields=["operational_status", "is_available", "updated_at"])
+    # Simulated SMS notice to RAB administrators.
+    from accounts.models import Notification, User
+    for rab in User.objects.filter(role=User.Role.RAB_ADMIN):
+        Notification.objects.create(
+            user=rab,
+            title="Machine fault reported",
+            message="Machine %s reported a problem: %s" % (machinery.machinery_id, title),
+            channel="sms",
+        )
     return record
 
 

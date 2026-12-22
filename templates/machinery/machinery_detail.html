@@ -136,9 +136,9 @@
         <div class="card-body">
           {% if machinery.has_location %}
             <div id="detail-map" class="map-box map-box-sm"
-                 data-lat="{{ machinery.latitude|floatformat:6 }}"
-                 data-lng="{{ machinery.longitude|floatformat:6 }}"
-                 data-exact="{% if is_owner_of or is_rab %}true{% else %}false{% endif %}"></div>
+                 data-lat="{{ map_latitude|floatformat:6 }}"
+                 data-lng="{{ map_longitude|floatformat:6 }}"
+                 data-exact="{% if show_exact_location %}true{% else %}false{% endif %}"></div>
             <p class="small text-muted mt-2 mb-0">
               {% if is_owner_of or is_rab %}
                 Exact stored position of the machine.

@@ -55,10 +55,25 @@ def machinery_detail(request, pk):
     if not machinery.is_bookable and not (is_owner_of or is_rab):
         return HttpResponseNotFound("This machinery is not available for viewing.")
 
+    privileged = is_owner_of or is_rab
+    if machinery.has_location():
+        if privileged:
+            map_lat = machinery.latitude
+            map_lng = machinery.longitude
+        else:
+            # Approximate only: round to two decimals so the exact position is not exposed.
+            map_lat = round(float(machinery.latitude), 2)
+            map_lng = round(float(machinery.longitude), 2)
+    else:
+        map_lat = None
+        map_lng = None
     context = {
         "machinery": machinery,
         "is_owner_of": is_owner_of,
         "is_rab": is_rab,
+        "show_exact_location": privileged,
+        "map_latitude": map_lat,
+        "map_longitude": map_lng,
         "last_location": machinery.last_location(),
         "location_is_stale": machinery.location_is_stale(),
         "can_book": (
@@ -95,11 +110,14 @@ def machinery_create(request):
             with transaction.atomic():
                 machinery = form.save(commit=False)
                 machinery.owner = owner
+                machinery.verification_status = "pending"
                 machinery.save()
                 RentalPrice.objects.create(
                     machinery=machinery,
                     daily_price=machinery.daily_price,
                     weekly_price=machinery.weekly_price,
+                    hourly_price=machinery.hourly_price,
+                    price_per_hectare=machinery.price_per_hectare,
                     set_by=request.user,
                 )
             messages.success(request, f"Machinery {machinery.machinery_id} was registered.")
@@ -125,6 +143,8 @@ def machinery_edit(request, pk):
                         machinery=machinery,
                         daily_price=machinery.daily_price,
                         weekly_price=machinery.weekly_price,
+                        hourly_price=machinery.hourly_price,
+                        price_per_hectare=machinery.price_per_hectare,
                         set_by=request.user,
                     )
             messages.success(request, "Machinery information was updated.")

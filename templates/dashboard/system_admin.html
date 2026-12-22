@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}System Administration | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h1 class="h3 text-rab mb-3"><i class="bi bi-gear me-2"></i>System administration</h1>
+  <p class="text-muted small">Manage accounts and roles.</p>
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Active</th><th>Change role</th></tr></thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>{{ u.username }}</td>
+            <td class="small">{{ u.email }}</td>
+            <td><span class="badge bg-secondary">{{ u.get_role_display }}</span></td>
+            <td>{% if u.is_active %}Yes{% else %}No{% endif %}</td>
+            <td>
+              {% if not u.is_superuser %}
+              <form method="post" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="user_id" value="{{ u.pk }}">
+                <select name="role" class="form-select form-select-sm" style="max-width: 180px;">
+                  {% for value, label in roles %}<option value="{{ value }}" {% if u.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-rab">Save</button>
+              </form>
+              {% else %}
+              <span class="text-muted small">Superuser</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

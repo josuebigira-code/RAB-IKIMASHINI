@@ -27,16 +27,18 @@ def bookable_machinery():
     return (
         Machinery.objects.filter(is_available=True)
         .filter(operational_status__in=Machinery.BOOKABLE_STATUSES)
+        .filter(verification_status="verified")
         .exclude(maintenance_records__status__in=["reported", "under_repair"])
         .distinct()
     )
 
 
-def nearby_machinery(lat, lng, radius_km=None, machinery_type=None, category_id=None, max_daily_price=None):
+def nearby_machinery(lat, lng, radius_km=None, machinery_type=None, category_id=None, max_daily_price=None, sector=None, date=None):
     """Return bookable machinery with coordinates, ordered by approximate distance.
 
     Each item is {"machinery": Machinery, "distance_km": float}.
-    Machines without stored coordinates are skipped.
+    Machines without stored coordinates are skipped. Optional sector and date filters
+    are applied (date removes machines with an overlapping confirmed/ongoing booking).
     """
     qs = bookable_machinery().filter(latitude__isnull=False, longitude__isnull=False)
     if machinery_type:
@@ -45,6 +47,25 @@ def nearby_machinery(lat, lng, radius_km=None, machinery_type=None, category_id=
         qs = qs.filter(category_id=category_id)
     if max_daily_price not in (None, ""):
         qs = qs.filter(daily_price__lte=max_daily_price)
+    if sector:
+        qs = qs.filter(sector__icontains=sector)
+    if date:
+        from django.utils import timezone
+        from datetime import timedelta
+        try:
+            day = timezone.datetime.fromisoformat(str(date)).date()
+        except ValueError:
+            day = None
+        if day is not None:
+            start = timezone.make_aware(timezone.datetime.combine(day, timezone.datetime.min.time()))
+            end = start + timedelta(days=1)
+            from bookings.models import Booking
+            busy_ids = Booking.objects.filter(
+                status__in=Booking.BLOCKING_STATUSES,
+                start_date__lt=end,
+                end_date__gt=start,
+            ).values_list("machinery_id", flat=True)
+            qs = qs.exclude(pk__in=busy_ids)
 
     results = []
     for machine in qs.select_related("owner__user__profile", "category"):

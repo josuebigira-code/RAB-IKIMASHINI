@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}RAB Stations | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h1 class="h3 text-rab mb-3"><i class="bi bi-building me-2"></i>RAB research and extension stations</h1>
+  <p class="text-muted small">13 stations serving all districts of Rwanda.</p>
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Station</th><th>Province</th><th>District</th><th>Sector / Cell</th><th>Manager</th><th>Coverage (districts)</th></tr></thead>
+        <tbody>
+          {% for s in stations %}
+          <tr>
+            <td class="fw-semibold">{{ s.name }}</td>
+            <td>{{ s.province }}</td>
+            <td>{{ s.district }}</td>
+            <td class="small">{{ s.sector }}{% if s.cell %} / {{ s.cell }}{% endif %}</td>
+            <td class="small">{{ s.manager_name|default:"—" }}</td>
+            <td class="small">{{ s.coverage_districts }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6"><div class="empty-state py-4"><p class="mb-0">No stations loaded.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
