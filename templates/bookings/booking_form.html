@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Book {{ machinery.name }} | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 text-rab mb-0"><i class="bi bi-calendar-plus me-2"></i>Book machinery</h1>
+    <a href="{% url 'machinery:detail' machinery.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to machinery</a>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">Machinery summary</div>
+        <div class="card-body">
+          {% if machinery.photo %}
+            <img src="{{ machinery.photo.url }}" class="img-fluid rounded-3 mb-3" style="max-height: 200px; width: 100%; object-fit: cover;" alt="Photograph of {{ machinery.name }}">
+          {% endif %}
+          <h2 class="h5 mb-1">{{ machinery.name }}</h2>
+          <p class="small text-muted mb-3">{{ machinery.machinery_id }} &middot; {{ machinery.get_machinery_type_display }} &middot; {{ machinery.district }}</p>
+          <table class="table table-sm mb-0">
+            <tbody>
+              <tr><th>Owner</th><td>{{ machinery.owner.display_name }}</td></tr>
+              <tr><th>Daily price</th><td><span class="price-tag">{{ machinery.daily_price|floatformat:0 }} RWF</span></td></tr>
+              <tr><th>Weekly price</th><td><span class="price-tag">{{ machinery.weekly_price|floatformat:0 }} RWF</span></td></tr>
+            </tbody>
+          </table>
+          <p class="small text-muted mt-3 mb-0">
+            No online payment is needed. The owner reviews your request and accepts or rejects it.
+            The agreed prices are saved with the booking.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">Booking request</div>
+        <div class="card-body">
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+          {% endif %}
+          <form method="post" novalidate id="booking-form"
+                data-daily="{{ machinery.daily_price }}"
+                data-weekly="{{ machinery.weekly_price }}">
+            {% csrf_token %}
+            <div class="row g-3">
+              {% for field in form %}
+                <div class="{% if field.name == 'note' or field.name == 'rental_type' %}col-12{% else %}col-md-6{% endif %}">
+                  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                  {{ field }}
+                  {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+              {% endfor %}
+            </div>
+            <div class="alert alert-success mt-4 mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2" id="estimate-box">
+              <span><i class="bi bi-calculator me-1"></i>Estimated rental cost:</span>
+              <strong id="estimate-total">Choose dates to see the estimate</strong>
+            </div>
+            <button type="submit" class="btn btn-rab btn-lg w-100 mt-4">
+              <i class="bi bi-send me-1"></i>Send booking request
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var form = document.getElementById("booking-form");
+    if (!form) return;
+    var daily = parseFloat(form.dataset.daily);
+    var weekly = parseFloat(form.dataset.weekly);
+    var start = document.getElementById("id_start_date");
+    var end = document.getElementById("id_end_date");
+    var type = document.getElementById("id_rental_type");
+    var out = document.getElementById("estimate-total");
+
+    function update() {
+      if (!start.value || !end.value) { out.textContent = "Choose dates to see the estimate"; return; }
+      var s = new Date(start.value), e = new Date(end.value);
+      if (isNaN(s) || isNaN(e) || e <= s) { out.textContent = "End date must be after start date"; return; }
+      var days = Math.max(1, Math.ceil((e - s) / 86400000));
+      var total, detail;
+      if (type.value === "weekly") {
+        var weeks = Math.max(1, Math.ceil(days / 7));
+        total = weeks * weekly;
+        detail = days + " day(s), " + weeks + " week(s) x " + weekly.toLocaleString() + " RWF";
+      } else {
+        total = days * daily;
+        detail = days + " day(s) x " + daily.toLocaleString() + " RWF";
+      }
+      out.textContent = total.toLocaleString() + " RWF (" + detail + ")";
+    }
+    [start, end, type].forEach(function (el) { if (el) { el.addEventListener("change", update); el.addEventListener("input", update); } });
+    update();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}Booking Monitoring | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-calendar-check me-2"></i>Rental booking monitoring</h1>
+      <p class="text-muted small mb-0">Rental activity of registered machinery across Rwanda.</p>
+    </div>
+    <a href="{% url 'dashboard:rab_reports_csv' %}?type=bookings" class="btn btn-outline-rab"><i class="bi bi-download me-1"></i>Export CSV</a>
+  </div>
+
+  <form method="get" class="d-flex flex-wrap gap-2 mb-3">
+    <input type="text" name="q" value="{{ q }}" class="form-control" style="max-width: 320px;" placeholder="Booking ID, machinery, district...">
+    <select name="status" class="form-select" style="max-width: 220px;">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-rab"><i class="bi bi-search me-1"></i>Filter</button>
+    {% if q or current_status %}<a href="{% url 'dashboard:rab_bookings' %}" class="btn btn-outline-secondary">Clear</a>{% endif %}
+  </form>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr><th>Booking</th><th>Machinery</th><th>District</th><th>Customer</th><th>Period</th><th>Type</th><th>Total (RWF)</th><th>Status</th><th>Created</th></tr>
+        </thead>
+        <tbody>
+          {% for b in page_obj %}
+            <tr>
+              <td><a href="{% url 'bookings:detail' b.pk %}" class="fw-semibold text-decoration-none">{{ b.booking_id }}</a></td>
+              <td>{{ b.machinery.name }}<div class="small text-muted">{{ b.machinery.machinery_id }} &middot; {{ b.machinery.owner.display_name }}</div></td>
+              <td class="small">{{ b.machinery.district }}</td>
+              <td class="small">{{ b.customer.user.full_display_name }}</td>
+              <td class="small">{{ b.start_date|date:"d M Y" }} &ndash; {{ b.end_date|date:"d M Y" }}</td>
+              <td>{{ b.get_rental_type_display }}</td>
+              <td>{{ b.total_amount|floatformat:0 }}</td>
+              <td><span class="badge bg-{{ b.status|status_class }}">{{ b.get_status_display }}</span></td>
+              <td class="small">{{ b.created_at|date:"d M Y H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="9"><div class="empty-state py-4"><p class="mb-0">No bookings found.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include "partials/pagination.html" %}
+</div>
+{% endblock %}

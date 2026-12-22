@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Register | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="card auth-card-wide shadow-sm border-0">
+    <div class="card-body p-4 p-md-5">
+      <h1 class="h4 text-rab mb-1"><i class="bi bi-person-plus me-2"></i>Create an account</h1>
+      <p class="text-muted small mb-4">
+        Register as a customer to rent machinery, or as a machinery owner to list your equipment.
+        RAB administrator accounts are created only by RAB staff.
+      </p>
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+      {% endif %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-4">
+          <span class="form-label d-block">I am registering as</span>
+          {% for radio in form.role %}
+            <div class="form-check form-check-inline">
+              {{ radio.tag }}
+              <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+            </div>
+          {% endfor %}
+          {% for error in form.role.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="row g-3">
+          {% for field in form %}
+            {% if field.name != "role" %}
+              <div class="col-md-6">
+                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-rab w-100 mt-4">Create account</button>
+      </form>
+      <p class="small mt-3 mb-0">Already registered? <a href="{% url 'accounts:login' %}">Log in here</a>.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

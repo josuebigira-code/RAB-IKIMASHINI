@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Location History | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-clock-history me-2"></i>Location history</h1>
+      <p class="text-muted small mb-0">{{ machinery.name }} ({{ machinery.machinery_id }})</p>
+    </div>
+    <a href="{% url 'machinery:detail' machinery.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to machinery</a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    {% if locations %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr><th>#</th><th>Timestamp</th><th>Latitude</th><th>Longitude</th><th>Source</th><th>GPS device</th><th>Recorded by</th><th>Age</th></tr>
+          </thead>
+          <tbody>
+            {% for loc in locations %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td class="small">{{ loc.timestamp|date:"d M Y H:i:s" }}</td>
+                <td>{{ loc.latitude }}</td>
+                <td>{{ loc.longitude }}</td>
+                <td><span class="badge bg-{% if loc.source == 'gps' %}info{% else %}secondary{% endif %}">{{ loc.get_source_display }}</span></td>
+                <td class="small">{% if loc.gps_device %}<code>{{ loc.gps_device.device_id }}</code>{% else %}&mdash;{% endif %}</td>
+                <td class="small">{% if loc.recorded_by %}{{ loc.recorded_by.full_display_name }}{% else %}&mdash;{% endif %}</td>
+                <td>{% if loc.is_outdated %}<span class="badge bg-warning text-dark">Outdated</span>{% else %}<span class="badge bg-success">Recent</span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-geo-alt d-block mb-2"></i>
+        <h2 class="h5">No location records</h2>
+        <p class="mb-0">No manual or GPS position has been recorded for this machine yet.</p>
+      </div>
+    {% endif %}
+  </div>
+  <p class="small text-muted mt-2">Showing the latest {{ locations|length }} records. A location older than 24 hours is marked as outdated.</p>
+</div>
+{% endblock %}

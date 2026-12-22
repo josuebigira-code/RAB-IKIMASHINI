@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Locations and GPS | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-geo-alt me-2"></i>Machinery locations and GPS devices</h1>
+      <p class="text-muted small mb-0">Record manual position updates or connect a GPS tracker.</p>
+    </div>
+    <a href="{% url 'machinery:owner_map' %}" class="btn btn-outline-rab"><i class="bi bi-map me-1"></i>Map view</a>
+  </div>
+
+  <div class="alert alert-info small">
+    <strong>Location sources:</strong> manual updates come from you on this page.
+    GPS updates come only from a physical GPS tracker that sends data to the device API.
+    Until a device sends data, no automatic location exists. A location older than 24 hours is marked as outdated.
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold"><i class="bi bi-pencil-square me-1"></i>Manual location update</div>
+        <div class="card-body">
+          {% if rows %}
+            <form method="post" action="{% url 'tracking:manual_update' %}" novalidate>
+              {% csrf_token %}
+              <div class="mb-3">
+                <label class="form-label" for="{{ form.machinery.id_for_label }}">Machinery</label>
+                {{ form.machinery }}
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="{{ form.latitude.id_for_label }}">Latitude</label>
+                {{ form.latitude }}
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="{{ form.longitude.id_for_label }}">Longitude</label>
+                {{ form.longitude }}
+              </div>
+              <p class="small text-muted">Tip: get coordinates from your phone map app, or click the map below after choosing a machine.</p>
+              <button type="submit" class="btn btn-rab w-100"><i class="bi bi-save me-1"></i>Save location</button>
+            </form>
+          {% else %}
+            <div class="empty-state py-3">
+              <p class="mb-0">Register a machine first.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Last reported positions</div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr><th>Machinery</th><th>Last position</th><th>Source</th><th>Reported</th><th>GPS device</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td><a href="{% url 'machinery:detail' row.machinery.pk %}" class="text-decoration-none fw-semibold">{{ row.machinery.name }}</a>
+                    <div class="small text-muted">{{ row.machinery.machinery_id }}</div></td>
+                  <td class="small">
+                    {% if row.last_location %}
+                      {{ row.last_location.latitude }}, {{ row.last_location.longitude }}
+                      {% if row.is_stale %}<span class="badge bg-warning text-dark ms-1">Outdated</span>
+                      {% else %}<span class="badge bg-success ms-1">Recent</span>{% endif %}
+                    {% else %}
+                      <span class="text-muted">No position yet</span>
+                    {% endif %}
+                  </td>
+                  <td class="small">{% if row.last_location %}{{ row.last_location.get_source_display }}{% else %}&mdash;{% endif %}</td>
+                  <td class="small">{% if row.last_location %}{{ row.last_location.timestamp|date:"d M Y H:i" }}{% else %}&mdash;{% endif %}</td>
+                  <td class="small">
+                    {% if row.gps_device %}
+                      <code>{{ row.gps_device.device_id }}</code>
+                      {% if row.gps_device.is_active %}<span class="badge bg-success-subtle text-success border border-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                    {% elif row.machinery.gps_device_id %}
+                      <code>{{ row.machinery.gps_device_id }}</code>
+                    {% else %}
+                      <span class="text-muted">None</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    <a href="{% url 'tracking:history' row.machinery.pk %}" class="btn btn-sm btn-outline-rab" title="Location history"><i class="bi bi-clock-history"></i></a>
+                    {% if not row.gps_device and not row.machinery.gps_device_id %}
+                      <form method="post" action="{% url 'tracking:issue_device' row.machinery.pk %}" class="d-inline" onsubmit="return confirm('Create GPS device credentials for this machine?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Create GPS device credentials"><i class="bi bi-cpu"></i></button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="6"><div class="empty-state py-4"><p class="mb-0">No machinery registered yet.</p></div></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">Map of your machines</div>
+        <div class="card-body">
+          {% if points %}
+            <div id="locations-map" class="map-box"></div>
+          {% else %}
+            <div class="empty-state py-4">
+              <i class="bi bi-geo-alt d-block mb-2"></i>
+              <p class="mb-0">No positions to show yet. Save a manual location update first.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white fw-semibold"><i class="bi bi-cpu me-1"></i>GPS device integration</div>
+    <div class="card-body small">
+      <p>
+        Use the <i class="bi bi-cpu"></i> button in the table to create a GPS device for a machine.
+        The system shows the device key once. Keep it secret. The key is stored only as a hash.
+        When a device is created, its identifier is attached to the machine.
+      </p>
+      <p class="mb-1">A GPS tracker (or gateway) sends its position to:</p>
+      <pre class="bg-light p-3 rounded mb-2">POST {{ request.scheme }}://{{ request.get_host }}{% url 'api_gps_location' %}
+Headers:
+  X-GPS-Device-Id: &lt;device identifier&gt;
+  X-GPS-Device-Key: &lt;device API key&gt;
+  Content-Type: application/json
+Body:
+  {"latitude": -1.9441, "longitude": 30.0619, "timestamp": "2026-01-15T10:30:00+02:00"}</pre>
+      <p class="mb-0 text-muted">
+        <code>timestamp</code> is optional. Requests without valid device credentials are refused.
+        No GPS updates exist until a real device or gateway sends them.
+      </p>
+    </div>
+  </div>
+</div>
+{{ points|json_script:"location-points" }}
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var el = document.getElementById("location-points");
+    if (!el) return;
+    var points = JSON.parse(el.textContent);
+    if (!points.length) return;
+    var map = L.map("locations-map").setView([points[0].lat, points[0].lng], 9);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    var bounds = [];
+    points.forEach(function (p) {
+      var color = p.stale ? "#d9a441" : "#1b6b3a";
+      L.circleMarker([p.lat, p.lng], {radius: 8, color: color, fillColor: color, fillOpacity: 0.85}).addTo(map)
+        .bindPopup("<strong>" + p.name + "</strong><br>" + p.machinery_id + "<br>" + (p.source || "") + "<br>" + (p.stale ? "Location is outdated" : "Location is recent"));
+      bounds.push([p.lat, p.lng]);
+    });
+    if (bounds.length > 1) map.fitBounds(bounds, {padding: [30, 30]});
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}RAB Dashboard | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="dashboard-hero mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h1 class="h3 text-rab mb-1">RAB nationwide dashboard</h1>
+        <p class="mb-0 text-muted">Overview of registered machinery, owners, customers, availability, condition and bookings.</p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'dashboard:rab_map' %}" class="btn btn-rab"><i class="bi bi-geo-alt me-1"></i>Nationwide map</a>
+        <a href="{% url 'dashboard:rab_reports' %}" class="btn btn-outline-rab"><i class="bi bi-file-earmark-bar-graph me-1"></i>Reports &amp; CSV</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-2">
+    <div class="col-6 col-md-4 col-xl-3">
+      <div class="card stat-card"><div class="card-body">
+        <div class="stat-label">Registered machinery</div>
+        <div class="stat-value">{{ stats.total_machinery }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-3">
+      <div class="card stat-card"><div class="card-body">
+        <div class="stat-label">Machinery owners</div>
+        <div class="stat-value">{{ stats.total_owners }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-3">
+      <div class="card stat-card"><div class="card-body">
+        <div class="stat-label">Registered customers</div>
+        <div class="stat-value">{{ stats.total_customers }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-3">
+      <div class="card stat-card"><div class="card-body">
+        <div class="stat-label">Total bookings</div>
+        <div class="stat-value">{{ stats.total_bookings }}</div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-2">
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card"><div class="card-body">
+        <div class="stat-label">Available for rental</div>
+        <div class="stat-value">{{ stats.available_machinery }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-primary"><div class="card-body">
+        <div class="stat-label">Booked</div>
+        <div class="stat-value">{{ stats.booked_machinery }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-info"><div class="card-body">
+        <div class="stat-label">Working</div>
+        <div class="stat-value">{{ stats.working_machinery }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-secondary"><div class="card-body">
+        <div class="stat-label">Idle</div>
+        <div class="stat-value">{{ stats.idle_machinery }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-warning"><div class="card-body">
+        <div class="stat-label">Under maintenance</div>
+        <div class="stat-value">{{ stats.under_maintenance }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-danger"><div class="card-body">
+        <div class="stat-label">Malfunctioning</div>
+        <div class="stat-value">{{ stats.malfunctioning }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-secondary"><div class="card-body">
+        <div class="stat-label">Unavailable</div>
+        <div class="stat-value">{{ stats.unavailable }}</div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white fw-semibold">Machinery distribution by district</div>
+        <div class="card-body">
+          {% if stats.by_district %}
+            <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
+              <table class="table table-sm align-middle mb-0">
+                <tbody>
+                  {% for row in stats.by_district %}
+                    <tr>
+                      <td style="width: 34%;">{{ row.district|default:"Not given" }}</td>
+                      <td>
+                        <div class="progress progress-thin" role="progressbar" aria-label="{{ row.district }} count">
+                          <div class="progress-bar bg-success" style="width: {% widthratio row.count max_district 100 %}%"></div>
+                        </div>
+                      </td>
+                      <td class="text-end fw-semibold" style="width: 60px;">{{ row.count }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="empty-state py-4"><p class="mb-0">No machinery registered yet.</p></div>
+          {% endif %}
+        </div>
+        <div class="card-footer bg-white small text-muted">
+          {{ stats.machinery_with_location }} of {{ stats.total_machinery }} machines have a stored location.
+          <a href="{% url 'dashboard:rab_status' %}" class="ms-1">Monitor status</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+          <span>Recent bookings</span>
+          <a href="{% url 'dashboard:rab_bookings' %}" class="btn btn-sm btn-outline-rab">All bookings</a>
+        </div>
+        {% if recent_bookings %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead><tr><th>Booking</th><th>Machinery</th><th>Customer</th><th>Total (RWF)</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for b in recent_bookings %}
+                  <tr>
+                    <td><a href="{% url 'bookings:detail' b.pk %}" class="text-decoration-none fw-semibold">{{ b.booking_id }}</a></td>
+                    <td>{{ b.machinery.name }}<div class="small text-muted">{{ b.machinery.district }}</div></td>
+                    <td class="small">{{ b.customer.user.full_display_name }}</td>
+                    <td>{{ b.total_amount|floatformat:0 }}</td>
+                    <td><span class="badge bg-{{ b.status|status_class }}">{{ b.get_status_display }}</span></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="empty-state py-4"><p class="mb-0">No bookings yet.</p></div>
+        {% endif %}
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+          <span>Open maintenance reports</span>
+          <a href="{% url 'dashboard:rab_maintenance' %}" class="btn btn-sm btn-outline-rab">All maintenance</a>
+        </div>
+        {% if recent_maintenance %}
+          <ul class="list-group list-group-flush">
+            {% for r in recent_maintenance %}
+              <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                <div>
+                  <span class="fw-semibold">{{ r.machinery.name }}</span> &mdash; {{ r.title }}
+                  <div class="small text-muted">{{ r.machinery.district }} &middot; reported {{ r.reported_at|date:"d M Y H:i" }}</div>
+                </div>
+                <span class="badge bg-{{ r.status|status_class }}">{{ r.get_status_display }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-state py-4"><p class="mb-0">No open maintenance reports.</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

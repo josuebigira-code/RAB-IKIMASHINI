@@ -1,0 +1,123 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}RAB Agricultural Machinery System{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+  <link href="{% static 'css/style.css' %}" rel="stylesheet">
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="d-flex flex-column min-vh-100">
+<nav class="navbar navbar-expand-lg navbar-dark bg-rab shadow-sm sticky-top">
+  <div class="container">
+    <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{% url 'dashboard:landing' %}">
+      <i class="bi bi-tractor fs-3"></i><span>RAB Machinery</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+            aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:landing' %}">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'machinery:list' %}">Available Machinery</a></li>
+        {% if user.is_authenticated %}
+          {% if user.is_rab_admin %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:rab' %}">RAB Dashboard</a></li>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Monitoring</a>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="{% url 'dashboard:rab_machinery' %}"><i class="bi bi-list-ul me-1"></i>Registered Machinery</a></li>
+                <li><a class="dropdown-item" href="{% url 'dashboard:rab_owners' %}"><i class="bi bi-people me-1"></i>Machinery Owners</a></li>
+                <li><a class="dropdown-item" href="{% url 'dashboard:rab_status' %}"><i class="bi bi-activity me-1"></i>Machinery Status</a></li>
+                <li><a class="dropdown-item" href="{% url 'dashboard:rab_map' %}"><i class="bi bi-geo-alt me-1"></i>Nationwide Map</a></li>
+                <li><a class="dropdown-item" href="{% url 'dashboard:rab_maintenance' %}"><i class="bi bi-tools me-1"></i>Maintenance</a></li>
+                <li><a class="dropdown-item" href="{% url 'dashboard:rab_bookings' %}"><i class="bi bi-calendar-check me-1"></i>Bookings</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="{% url 'dashboard:rab_reports' %}"><i class="bi bi-file-earmark-bar-graph me-1"></i>Reports &amp; CSV</a></li>
+                {% if user.is_staff %}
+                  <li><a class="dropdown-item" href="/admin/accounts/user/"><i class="bi bi-shield-lock me-1"></i>Manage User Accounts</a></li>
+                {% endif %}
+              </ul>
+            </li>
+          {% elif user.is_owner %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:owner' %}">Owner Dashboard</a></li>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">My Machinery</a>
+              <ul class="dropdown-menu">
+                <li><a class="dropdown-item" href="{% url 'machinery:owner_list' %}"><i class="bi bi-tractor me-1"></i>My Machinery</a></li>
+                <li><a class="dropdown-item" href="{% url 'machinery:create' %}"><i class="bi bi-plus-circle me-1"></i>Register Machinery</a></li>
+                <li><a class="dropdown-item" href="{% url 'bookings:owner_list' %}"><i class="bi bi-calendar-check me-1"></i>Booking Requests</a></li>
+                <li><a class="dropdown-item" href="{% url 'tracking:owner_locations' %}"><i class="bi bi-geo-alt me-1"></i>Locations &amp; GPS</a></li>
+                <li><a class="dropdown-item" href="{% url 'machinery:owner_map' %}"><i class="bi bi-map me-1"></i>My Machinery Map</a></li>
+                <li><a class="dropdown-item" href="{% url 'maintenance:list' %}"><i class="bi bi-tools me-1"></i>Maintenance</a></li>
+              </ul>
+            </li>
+          {% else %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:customer' %}">Customer Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'machinery:nearby' %}">Find Nearby</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'machinery:search' %}">Search Machinery</a></li>
+            <li class="nav-item"><a class="nav-link" href="{% url 'bookings:my_bookings' %}">My Bookings</a></li>
+          {% endif %}
+        {% endif %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'dashboard:about' %}">About</a></li>
+      </ul>
+      <ul class="navbar-nav align-items-lg-center">
+        {% if user.is_authenticated %}
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'accounts:profile' %}" title="Profile settings">
+              <i class="bi bi-person-circle me-1"></i>{{ user.full_display_name }}
+            </a>
+          </li>
+          <li class="nav-item">
+            <form method="post" action="{% url 'accounts:logout' %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-light ms-lg-2">
+                <i class="bi bi-box-arrow-right me-1"></i>Log out
+              </button>
+            </form>
+          </li>
+        {% else %}
+          <li class="nav-item"><a class="nav-link" href="{% url 'accounts:login' %}">Log in</a></li>
+          <li class="nav-item"><a class="btn btn-sm btn-light ms-lg-2 text-rab fw-semibold" href="{% url 'accounts:register' %}">Register</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+{% if messages %}
+  <div class="container mt-3">
+    {% for message in messages %}
+      <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'success' %}success{% elif message.tags == 'info' %}info{% else %}warning{% endif %} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<main class="flex-grow-1">{% block content %}{% endblock %}</main>
+
+<footer class="footer-rab py-4 mt-5">
+  <div class="container d-flex flex-column flex-md-row justify-content-between gap-2 small">
+    <div>
+      <strong>RAB Agricultural Machinery System</strong> &mdash; Machinery registration, GPS tracking and rental management.
+    </div>
+    <div>
+      Case study: Rwanda Agriculture and Animal Resources Development Board (RAB).
+      <a href="{% url 'swagger-ui' %}" class="link-light ms-2">API docs</a>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'js/main.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

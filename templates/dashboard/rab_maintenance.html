@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}Maintenance Monitoring | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-tools me-2"></i>Maintenance monitoring</h1>
+      <p class="text-muted small mb-0">Reported machinery problems, repair progress and resolutions.</p>
+    </div>
+    <a href="{% url 'dashboard:rab_reports_csv' %}?type=maintenance" class="btn btn-outline-rab"><i class="bi bi-download me-1"></i>Export CSV</a>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="{% url 'dashboard:rab_maintenance' %}" class="btn btn-sm {% if not current_status %}btn-rab{% else %}btn-outline-rab{% endif %}">All</a>
+    {% for value, label in statuses %}
+      <a href="?status={{ value }}" class="btn btn-sm {% if current_status == value %}btn-rab{% else %}btn-outline-rab{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr><th>Machinery</th><th>District</th><th>Problem</th><th>Reported by</th><th>Reported at</th><th>Status</th><th>Resolved at</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          {% for r in page_obj %}
+            <tr>
+              <td><a href="{% url 'machinery:detail' r.machinery.pk %}" class="fw-semibold text-decoration-none">{{ r.machinery.name }}</a>
+                <div class="small text-muted">{{ r.machinery.machinery_id }}</div></td>
+              <td class="small">{{ r.machinery.district }}</td>
+              <td><span class="fw-semibold">{{ r.title }}</span><div class="small text-muted">{{ r.description|truncatechars:120 }}</div></td>
+              <td class="small">{{ r.reported_by.full_display_name }}</td>
+              <td class="small">{{ r.reported_at|date:"d M Y H:i" }}</td>
+              <td><span class="badge bg-{{ r.status|status_class }}">{{ r.get_status_display }}</span></td>
+              <td class="small">{% if r.resolved_at %}{{ r.resolved_at|date:"d M Y H:i" }}{% else %}—{% endif %}</td>
+              <td class="small">{{ r.resolution_notes|default:"—" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8"><div class="empty-state py-4"><p class="mb-0">No maintenance records found.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include "partials/pagination.html" %}
+</div>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}Owner Dashboard | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="dashboard-hero mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h1 class="h3 text-rab mb-1">Welcome, {{ user.owner_profile.display_name }}</h1>
+        <p class="mb-0 text-muted">Manage your machinery, rental prices, bookings and maintenance.</p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'machinery:create' %}" class="btn btn-rab"><i class="bi bi-plus-circle me-1"></i>Register machinery</a>
+        <a href="{% url 'bookings:owner_list' %}" class="btn btn-outline-rab"><i class="bi bi-calendar-check me-1"></i>Booking requests</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card"><div class="card-body">
+        <div class="stat-label">My machinery</div>
+        <div class="stat-value">{{ stats.total_machinery }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card"><div class="card-body">
+        <div class="stat-label">Offered for rental</div>
+        <div class="stat-value">{{ stats.available_machinery }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-warning"><div class="card-body">
+        <div class="stat-label">Pending requests</div>
+        <div class="stat-value">{{ stats.pending_requests }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-info"><div class="card-body">
+        <div class="stat-label">Ongoing rentals</div>
+        <div class="stat-value">{{ stats.ongoing_bookings }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-danger"><div class="card-body">
+        <div class="stat-label">Open maintenance</div>
+        <div class="stat-value">{{ stats.open_maintenance }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="card stat-card border-secondary"><div class="card-body">
+        <div class="stat-label">With location</div>
+        <div class="stat-value">{{ stats.machines_with_location }}</div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+          <span>My machinery</span>
+          <a href="{% url 'machinery:owner_list' %}" class="btn btn-sm btn-outline-rab">Manage all</a>
+        </div>
+        {% if machines %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead><tr><th>Machinery</th><th>District</th><th>Daily / Weekly (RWF)</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for m in machines %}
+                  <tr>
+                    <td><a href="{% url 'machinery:detail' m.pk %}" class="text-decoration-none fw-semibold">{{ m.name }}</a>
+                      <div class="small text-muted">{{ m.machinery_id }}</div></td>
+                    <td>{{ m.district }}</td>
+                    <td>{{ m.daily_price|floatformat:0 }} / {{ m.weekly_price|floatformat:0 }}</td>
+                    <td><span class="badge bg-{{ m.operational_status|status_class }}">{{ m.get_operational_status_display }}</span></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="empty-state py-4">
+            <i class="bi bi-tractor d-block mb-2"></i>
+            <p class="mb-2">You have not registered any machinery yet.</p>
+            <a href="{% url 'machinery:create' %}" class="btn btn-rab btn-sm">Register your first machine</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+          <span>Recent booking activity</span>
+          <a href="{% url 'bookings:owner_list' %}" class="btn btn-sm btn-outline-rab">All bookings</a>
+        </div>
+        {% if recent_bookings %}
+          <ul class="list-group list-group-flush">
+            {% for b in recent_bookings %}
+              <li class="list-group-item">
+                <div class="d-flex justify-content-between gap-2">
+                  <a href="{% url 'bookings:detail' b.pk %}" class="text-decoration-none fw-semibold">{{ b.booking_id }}</a>
+                  <span class="badge bg-{{ b.status|status_class }}">{{ b.get_status_display }}</span>
+                </div>
+                <div class="small text-muted">{{ b.machinery.name }} &middot; {{ b.customer.user.full_display_name }} &middot; {{ b.total_amount|floatformat:0 }} RWF</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-state py-4"><p class="mb-0">No booking activity yet.</p></div>
+        {% endif %}
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">Quick actions</div>
+        <div class="list-group list-group-flush">
+          <a href="{% url 'machinery:create' %}" class="list-group-item list-group-item-action"><i class="bi bi-plus-circle me-2 text-rab"></i>Register new machinery</a>
+          <a href="{% url 'bookings:owner_list' %}?status=pending" class="list-group-item list-group-item-action"><i class="bi bi-inbox me-2 text-rab"></i>Review pending booking requests</a>
+          <a href="{% url 'tracking:owner_locations' %}" class="list-group-item list-group-item-action"><i class="bi bi-geo-alt me-2 text-rab"></i>Update machine locations / GPS devices</a>
+          <a href="{% url 'machinery:owner_map' %}" class="list-group-item list-group-item-action"><i class="bi bi-map me-2 text-rab"></i>Open my machinery map</a>
+          <a href="{% url 'maintenance:create' %}" class="list-group-item list-group-item-action"><i class="bi bi-tools me-2 text-rab"></i>Report a machinery problem</a>
+          <a href="{% url 'maintenance:list' %}" class="list-group-item list-group-item-action"><i class="bi bi-wrench-adjustable me-2 text-rab"></i>Maintenance records</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

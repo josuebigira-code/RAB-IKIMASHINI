@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}{{ machinery.name }} | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{% url 'machinery:list' %}">Available Machinery</a></li>
+      <li class="breadcrumb-item active">{{ machinery.machinery_id }}</li>
+    </ol>
+  </nav>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      {% if machinery.photo %}
+        <img src="{{ machinery.photo.url }}" class="img-fluid rounded-4 shadow-sm w-100" style="max-height: 380px; object-fit: cover;" alt="Photograph of {{ machinery.name }}">
+      {% else %}
+        <div class="rounded-4 bg-white shadow-sm d-flex align-items-center justify-content-center text-rab" style="height: 320px; font-size: 5rem;">
+          <i class="bi bi-tractor"></i>
+        </div>
+      {% endif %}
+    </div>
+    <div class="col-lg-7">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h1 class="h3 mb-0">{{ machinery.name }}</h1>
+        <span class="badge bg-{{ machinery.operational_status|status_class }}">{{ machinery.get_operational_status_display }}</span>
+        {% if machinery.is_bookable %}<span class="badge bg-success-subtle text-success border border-success">Offered for rental</span>{% endif %}
+      </div>
+      <p class="text-muted mb-3">
+        <i class="bi bi-upc me-1"></i>{{ machinery.machinery_id }} &middot;
+        {{ machinery.get_machinery_type_display }} &middot; {{ machinery.category.name }}
+      </p>
+
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+              <div class="small text-muted">Daily rental price</div>
+              <div class="fs-4 fw-bold text-rab">{{ machinery.daily_price|floatformat:0 }} RWF</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6">
+          <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+              <div class="small text-muted">Weekly rental price</div>
+              <div class="fs-4 fw-bold text-rab">{{ machinery.weekly_price|floatformat:0 }} RWF</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% if can_book %}
+        <a href="{% url 'bookings:create' machinery.pk %}" class="btn btn-rab btn-lg mb-3"><i class="bi bi-calendar-plus me-2"></i>Book this machinery</a>
+      {% elif not user.is_authenticated %}
+        <div class="alert alert-info py-2">
+          <a href="{% url 'accounts:login' %}?next={% url 'bookings:create' machinery.pk %}" class="alert-link">Log in</a>
+          as a customer to book this machinery.
+        </div>
+      {% elif not machinery.is_bookable %}
+        <div class="alert alert-warning py-2">This machinery is not available for new bookings now.</div>
+      {% endif %}
+
+      {% if is_owner_of %}
+        <div class="d-flex gap-2 flex-wrap mb-3">
+          <a href="{% url 'machinery:edit' machinery.pk %}" class="btn btn-outline-rab btn-sm"><i class="bi bi-pencil me-1"></i>Edit machinery</a>
+          <a href="{% url 'maintenance:create' %}?machinery={{ machinery.pk }}" class="btn btn-outline-danger btn-sm"><i class="bi bi-tools me-1"></i>Report a problem</a>
+          <a href="{% url 'tracking:history' machinery.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clock-history me-1"></i>Location history</a>
+        </div>
+      {% elif is_rab %}
+        <a href="{% url 'tracking:history' machinery.pk %}" class="btn btn-outline-secondary btn-sm mb-3"><i class="bi bi-clock-history me-1"></i>Location history</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-semibold">Machinery information</div>
+        <div class="card-body">
+          <table class="table table-sm mb-0">
+            <tbody>
+              <tr><th style="width:40%">Registration number</th><td>{{ machinery.registration_number }}</td></tr>
+              <tr><th>Manufacturer</th><td>{{ machinery.manufacturer|default:"Not given" }}</td></tr>
+              <tr><th>Model</th><td>{{ machinery.model|default:"Not given" }}</td></tr>
+              <tr><th>Year of manufacture</th><td>{{ machinery.year_of_manufacture|default:"Not given" }}</td></tr>
+              <tr><th>Location</th><td>{{ machinery.district }}{% if machinery.sector %}, {{ machinery.sector }}{% endif %}{% if machinery.cell %}, {{ machinery.cell }}{% endif %} ({{ machinery.province }})</td></tr>
+              <tr><th>Owner</th><td>{{ machinery.owner.display_name }}</td></tr>
+              {% if user.is_authenticated %}
+                <tr><th>Owner phone</th><td>
+                  {% if machinery.owner.profile.phone %}{{ machinery.owner.profile.phone }}{% else %}Not given{% endif %}
+                </td></tr>
+              {% else %}
+                <tr><th>Owner phone</th><td class="text-muted">Log in to see owner contact details</td></tr>
+              {% endif %}
+              <tr><th>Registered on</th><td>{{ machinery.registration_date|date:"d M Y" }}</td></tr>
+              <tr><th>Description</th><td>{{ machinery.description|default:"No description given."|linebreaksbr }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% if price_history %}
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white fw-semibold">Price history</div>
+          <div class="table-responsive">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Effective from</th><th>Daily (RWF)</th><th>Weekly (RWF)</th></tr></thead>
+              <tbody>
+                {% for p in price_history %}
+                  <tr>
+                    <td>{{ p.effective_from|date:"d M Y H:i" }}</td>
+                    <td>{{ p.daily_price|floatformat:0 }}</td>
+                    <td>{{ p.weekly_price|floatformat:0 }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+          <span>Location</span>
+          {% if machinery.has_location %}
+            {% if location_is_stale %}
+              <span class="badge bg-warning text-dark">Location is outdated</span>
+            {% else %}
+              <span class="badge bg-success">Location is recent</span>
+            {% endif %}
+          {% endif %}
+        </div>
+        <div class="card-body">
+          {% if machinery.has_location %}
+            <div id="detail-map" class="map-box map-box-sm"
+                 data-lat="{{ machinery.latitude|floatformat:6 }}"
+                 data-lng="{{ machinery.longitude|floatformat:6 }}"
+                 data-exact="{% if is_owner_of or is_rab %}true{% else %}false{% endif %}"></div>
+            <p class="small text-muted mt-2 mb-0">
+              {% if is_owner_of or is_rab %}
+                Exact stored position of the machine.
+              {% else %}
+                Approximate area only. The exact position is not shown to public users.
+              {% endif %}
+              {% if last_location %}
+                <br>Last reported: {{ last_location.timestamp|date:"d M Y H:i" }} ({{ last_location.get_source_display }}).
+              {% endif %}
+            </p>
+          {% else %}
+            <div class="empty-state py-4">
+              <i class="bi bi-geo-alt d-block mb-2"></i>
+              <p class="mb-0 small">No location has been recorded for this machine yet.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+{% if machinery.has_location %}
+<script>
+  (function () {
+    var box = document.getElementById("detail-map");
+    var lat = parseFloat(box.dataset.lat), lng = parseFloat(box.dataset.lng);
+    var exact = box.dataset.exact === "true";
+    var map = L.map(box).setView([lat, lng], exact ? 13 : 11);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    if (exact) {
+      L.marker([lat, lng]).addTo(map).bindPopup("{{ machinery.name|escapejs }}");
+    } else {
+      L.circle([lat, lng], {radius: 3000, color: "#1b6b3a", fillOpacity: 0.15}).addTo(map)
+        .bindPopup("Approximate area of {{ machinery.name|escapejs }}");
+    }
+  })();
+</script>
+{% endif %}
+{% endblock %}

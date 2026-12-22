@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}Booking {{ booking.booking_id }} | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 text-rab mb-0"><i class="bi bi-calendar-check me-2"></i>Booking {{ booking.booking_id }}</h1>
+    <a href="{% url 'dashboard:home' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to dashboard</a>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+          <span>Booking details</span>
+          <span class="badge bg-{{ booking.status|status_class }}">{{ booking.get_status_display }}</span>
+        </div>
+        <div class="card-body">
+          <table class="table table-sm">
+            <tbody>
+              <tr><th style="width:40%">Machinery</th><td><a href="{% url 'machinery:detail' booking.machinery.pk %}">{{ booking.machinery.name }}</a><div class="small text-muted">{{ booking.machinery.machinery_id }} &middot; {{ booking.machinery.district }}</div></td></tr>
+              <tr><th>Owner</th><td>{{ booking.machinery.owner.display_name }}</td></tr>
+              <tr><th>Customer</th><td>{{ booking.customer.user.full_display_name }}</td></tr>
+              <tr><th>Rental type</th><td>{{ booking.get_rental_type_display }}</td></tr>
+              <tr><th>Start date and time</th><td>{{ booking.start_date|date:"d M Y H:i" }}</td></tr>
+              <tr><th>End date and time</th><td>{{ booking.end_date|date:"d M Y H:i" }}</td></tr>
+              <tr><th>Duration</th><td>{{ booking.duration_days }} day(s)</td></tr>
+              <tr><th>Agreed daily price</th><td>{{ booking.daily_price|floatformat:0 }} RWF</td></tr>
+              <tr><th>Agreed weekly price</th><td>{{ booking.weekly_price|floatformat:0 }} RWF</td></tr>
+              <tr><th>Total amount</th><td><span class="price-tag fs-5">{{ booking.total_amount|floatformat:0 }} RWF</span></td></tr>
+              <tr><th>Customer note</th><td>{{ booking.note|default:"No note."|linebreaksbr }}</td></tr>
+              {% if booking.rejection_reason %}<tr><th>Rejection reason</th><td>{{ booking.rejection_reason }}</td></tr>{% endif %}
+              <tr><th>Created</th><td>{{ booking.created_at|date:"d M Y H:i" }}</td></tr>
+            </tbody>
+          </table>
+          <p class="small text-muted mb-0">The agreed prices are saved with this booking. Later price changes by the owner do not change this booking.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">Status history</div>
+        <div class="card-body">
+          {% if logs %}
+            <ul class="list-group list-group-flush">
+              {% for log in logs %}
+                <li class="list-group-item px-0">
+                  <div class="d-flex justify-content-between gap-2">
+                    <span class="small">
+                      {% if log.from_status %}{{ log.from_status|capfirst }} &rarr; {% endif %}<strong>{{ log.to_status|capfirst }}</strong>
+                    </span>
+                    <span class="small text-muted">{{ log.changed_at|date:"d M Y H:i" }}</span>
+                  </div>
+                  <div class="small text-muted">
+                    {% if log.changed_by %}by {{ log.changed_by.full_display_name }}{% endif %}
+                    {% if log.note %}&middot; {{ log.note }}{% endif %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="small text-muted mb-0">No status changes recorded yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

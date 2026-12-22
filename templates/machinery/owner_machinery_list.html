@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}My Machinery | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-tractor me-2"></i>My machinery</h1>
+      <p class="text-muted small mb-0">Machinery registered under your owner account.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'machinery:owner_map' %}" class="btn btn-outline-rab"><i class="bi bi-map me-1"></i>Map view</a>
+      <a href="{% url 'machinery:create' %}" class="btn btn-rab"><i class="bi bi-plus-circle me-1"></i>Register machinery</a>
+    </div>
+  </div>
+
+  <form method="get" class="d-flex flex-wrap gap-2 mb-3">
+    <select name="status" class="form-select" style="max-width: 260px;">
+      <option value="">All statuses</option>
+      {% for value, label in status_choices %}
+        <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-outline-rab" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button>
+    {% if current_status %}<a href="{% url 'machinery:owner_list' %}" class="btn btn-outline-secondary">Clear</a>{% endif %}
+  </form>
+
+  {% if machinery_list %}
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Machinery</th>
+              <th>Type</th>
+              <th>Location</th>
+              <th>Daily / Weekly (RWF)</th>
+              <th>Status</th>
+              <th>Offered</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in machinery_list %}
+              <tr>
+                <td>
+                  <a href="{% url 'machinery:detail' m.pk %}" class="fw-semibold text-decoration-none">{{ m.name }}</a>
+                  <div class="small text-muted">{{ m.machinery_id }}</div>
+                </td>
+                <td>{{ m.get_machinery_type_display }}</td>
+                <td>{{ m.district }}{% if m.sector %}<div class="small text-muted">{{ m.sector }}</div>{% endif %}</td>
+                <td>{{ m.daily_price|floatformat:0 }} / {{ m.weekly_price|floatformat:0 }}</td>
+                <td><span class="badge bg-{{ m.operational_status|status_class }}">{{ m.get_operational_status_display }}</span></td>
+                <td>
+                  {% if m.is_available %}<span class="badge bg-success-subtle text-success border border-success">Yes</span>
+                  {% else %}<span class="badge bg-secondary-subtle text-secondary border">No</span>{% endif %}
+                </td>
+                <td class="text-end">
+                  <div class="d-flex flex-wrap gap-1 justify-content-end">
+                    <a href="{% url 'machinery:edit' m.pk %}" class="btn btn-sm btn-outline-rab" title="Edit"><i class="bi bi-pencil"></i></a>
+                    <form method="post" action="{% url 'machinery:toggle_availability' m.pk %}">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-outline-secondary" title="{% if m.is_available %}Stop offering{% else %}Offer for rental{% endif %}">
+                        <i class="bi bi-toggle-{% if m.is_available %}on{% else %}off{% endif %}"></i>
+                      </button>
+                    </form>
+                    <a href="{% url 'maintenance:create' %}?machinery={{ m.pk }}" class="btn btn-sm btn-outline-danger" title="Report problem"><i class="bi bi-tools"></i></a>
+                    <a href="{% url 'tracking:history' m.pk %}" class="btn btn-sm btn-outline-secondary" title="Location history"><i class="bi bi-geo-alt"></i></a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="empty-state card border-0 shadow-sm">
+      <i class="bi bi-tractor d-block mb-2"></i>
+      <h2 class="h5">No machinery registered yet</h2>
+      <p>Register your first machine to start receiving rental bookings.</p>
+      <a href="{% url 'machinery:create' %}" class="btn btn-rab"><i class="bi bi-plus-circle me-1"></i>Register machinery</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Search Machinery | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-search me-2"></i>Search machinery</h1>
+      <p class="text-muted small mb-0">Filter available machinery by type, location and rental price.</p>
+    </div>
+    <a href="{% url 'machinery:nearby' %}" class="btn btn-outline-rab"><i class="bi bi-geo-alt me-1"></i>Find nearby machinery</a>
+  </div>
+
+  <form method="get" class="card border-0 shadow-sm p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small" for="s-q">Keyword</label>
+        <input type="text" id="s-q" name="q" value="{{ filters.q }}" class="form-control" placeholder="Name, owner, registration...">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="s-type">Machinery type</label>
+        <select id="s-type" name="machinery_type" class="form-select">
+          <option value="">All types</option>
+          {% for value, label in types %}<option value="{{ value }}" {% if filters.machinery_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="s-cat">Category</label>
+        <select id="s-cat" name="category" class="form-select">
+          <option value="">All categories</option>
+          {% for c in categories %}<option value="{{ c.pk }}" {% if filters.category == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="s-prov">Province</label>
+        <select id="s-prov" name="province" class="form-select">
+          <option value="">All provinces</option>
+          {% for value, label in provinces %}<option value="{{ value }}" {% if filters.province == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="s-dist">District</label>
+        <select id="s-dist" name="district" class="form-select">
+          <option value="">All districts</option>
+          {% for value, label in districts %}<option value="{{ value }}" {% if filters.district == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="s-sector">Sector</label>
+        <input type="text" id="s-sector" name="sector" value="{{ filters.sector }}" class="form-control">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="s-min">Min daily price (RWF)</label>
+        <input type="number" id="s-min" name="min_daily_price" min="0" value="{{ filters.min_daily_price }}" class="form-control">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="s-max">Max daily price (RWF)</label>
+        <input type="number" id="s-max" name="max_daily_price" min="0" value="{{ filters.max_daily_price }}" class="form-control">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="s-sort">Sort by</label>
+        <select id="s-sort" name="sort" class="form-select">
+          <option value="">Newest first</option>
+          <option value="price_asc" {% if sort == "price_asc" %}selected{% endif %}>Lowest daily price</option>
+          <option value="price_desc" {% if sort == "price_desc" %}selected{% endif %}>Highest daily price</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-rab flex-fill"><i class="bi bi-search me-1"></i>Apply filters</button>
+        <a href="{% url 'machinery:search' %}" class="btn btn-outline-secondary">Clear</a>
+      </div>
+    </div>
+  </form>
+
+  <p class="text-muted small">{{ page_obj.paginator.count }} machinery found.</p>
+  <div class="row g-4">
+    {% for m in page_obj %}
+      <div class="col-sm-6 col-lg-4">
+        {% include "machinery/_card.html" with m=m %}
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="empty-state card border-0 shadow-sm">
+          <i class="bi bi-search d-block mb-2"></i>
+          <h2 class="h5">No machinery matches your filters</h2>
+          <p class="mb-0">Change the filters or clear them to see all available machinery.</p>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+</div>
+{% endblock %}

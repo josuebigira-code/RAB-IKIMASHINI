@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}My Bookings | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-calendar-check me-2"></i>My bookings</h1>
+      <p class="text-muted small mb-0">Track your rental requests and their status.</p>
+    </div>
+    <a href="{% url 'machinery:search' %}" class="btn btn-rab"><i class="bi bi-search me-1"></i>Find machinery</a>
+  </div>
+
+  <ul class="nav nav-pills flex-wrap gap-2 mb-3">
+    <li class="nav-item"><a class="nav-link {% if not current_status %}active bg-success{% else %}text-rab{% endif %}" href="{% url 'bookings:my_bookings' %}">All</a></li>
+    {% for value, label in status_choices %}
+      <li class="nav-item">
+        <a class="nav-link {% if current_status == value %}active bg-success{% else %}text-rab{% endif %}" href="?status={{ value }}">{{ label }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% if page_obj %}
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Booking</th>
+              <th>Machinery</th>
+              <th>Rental period</th>
+              <th>Type</th>
+              <th>Total (RWF)</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in page_obj %}
+              <tr>
+                <td><span class="fw-semibold">{{ b.booking_id }}</span><div class="small text-muted">{{ b.created_at|date:"d M Y" }}</div></td>
+                <td>
+                  <a href="{% url 'machinery:detail' b.machinery.pk %}" class="text-decoration-none">{{ b.machinery.name }}</a>
+                  <div class="small text-muted">{{ b.machinery.district }}</div>
+                </td>
+                <td class="small">{{ b.start_date|date:"d M Y H:i" }}<br>to {{ b.end_date|date:"d M Y H:i" }}</td>
+                <td>{{ b.get_rental_type_display }}</td>
+                <td><span class="price-tag">{{ b.total_amount|floatformat:0 }}</span></td>
+                <td>
+                  <span class="badge bg-{{ b.status|status_class }}">{{ b.get_status_display }}</span>
+                  {% if b.status == "rejected" and b.rejection_reason %}
+                    <div class="small text-muted">Reason: {{ b.rejection_reason }}</div>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'bookings:detail' b.pk %}" class="btn btn-sm btn-outline-rab"><i class="bi bi-eye"></i></a>
+                  {% if b.is_customer_cancellable %}
+                    <form method="post" action="{% url 'bookings:cancel' b.pk %}" class="d-inline" onsubmit="return confirm('Cancel this booking?');">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancel booking"><i class="bi bi-x-circle"></i></button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% include "partials/pagination.html" %}
+  {% else %}
+    <div class="empty-state card border-0 shadow-sm">
+      <i class="bi bi-calendar-x d-block mb-2"></i>
+      <h2 class="h5">No bookings here</h2>
+      <p>You have no bookings with this status yet.</p>
+      <a href="{% url 'machinery:list' %}" class="btn btn-rab">Browse available machinery</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

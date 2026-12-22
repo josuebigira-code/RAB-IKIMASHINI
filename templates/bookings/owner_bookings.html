@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}Booking Requests | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-calendar-check me-2"></i>Booking requests and rentals</h1>
+      <p class="text-muted small mb-0">Accept or reject requests and track ongoing rentals for your machinery.</p>
+    </div>
+  </div>
+
+  <ul class="nav nav-pills flex-wrap gap-2 mb-3">
+    <li class="nav-item"><a class="nav-link {% if not current_status %}active bg-success{% else %}text-rab{% endif %}" href="{% url 'bookings:owner_list' %}">All</a></li>
+    {% for value, label in status_choices %}
+      <li class="nav-item">
+        <a class="nav-link {% if current_status == value %}active bg-success{% else %}text-rab{% endif %}" href="?status={{ value }}">{{ label }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% if page_obj %}
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Booking</th>
+              <th>Machinery</th>
+              <th>Customer</th>
+              <th>Rental period</th>
+              <th>Type</th>
+              <th>Total (RWF)</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in page_obj %}
+              <tr>
+                <td><a href="{% url 'bookings:detail' b.pk %}" class="fw-semibold text-decoration-none">{{ b.booking_id }}</a>
+                  <div class="small text-muted">{{ b.created_at|date:"d M Y H:i" }}</div></td>
+                <td>{{ b.machinery.name }}<div class="small text-muted">{{ b.machinery.machinery_id }}</div></td>
+                <td>{{ b.customer.user.full_display_name }}
+                  <div class="small text-muted">{{ b.customer.profile.phone|default:"" }}</div>
+                </td>
+                <td class="small">{{ b.start_date|date:"d M Y H:i" }}<br>to {{ b.end_date|date:"d M Y H:i" }}</td>
+                <td>{{ b.get_rental_type_display }}</td>
+                <td><span class="price-tag">{{ b.total_amount|floatformat:0 }}</span></td>
+                <td><span class="badge bg-{{ b.status|status_class }}">{{ b.get_status_display }}</span></td>
+                <td class="text-end" style="min-width: 220px;">
+                  {% if b.status == "pending" %}
+                    <div class="d-flex gap-1 justify-content-end mb-1">
+                      <form method="post" action="{% url 'bookings:accept' b.pk %}" onsubmit="return confirm('Accept this booking? Dates are rechecked for conflicts.');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg me-1"></i>Accept</button>
+                      </form>
+                    </div>
+                    <form method="post" action="{% url 'bookings:reject' b.pk %}" class="d-flex gap-1 justify-content-end">
+                      {% csrf_token %}
+                      <input type="text" name="reason" class="form-control form-control-sm" placeholder="Reason (optional)" maxlength="255" style="max-width: 130px;">
+                      <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                    </form>
+                  {% elif b.status == "confirmed" %}
+                    <form method="post" action="{% url 'bookings:start' b.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-info text-white"><i class="bi bi-play-fill me-1"></i>Start rental</button>
+                    </form>
+                  {% elif b.status == "ongoing" %}
+                    <form method="post" action="{% url 'bookings:complete' b.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2-circle me-1"></i>Complete</button>
+                    </form>
+                  {% else %}
+                    <a href="{% url 'bookings:detail' b.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i></a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% include "partials/pagination.html" %}
+  {% else %}
+    <div class="empty-state card border-0 shadow-sm">
+      <i class="bi bi-calendar-x d-block mb-2"></i>
+      <h2 class="h5">No bookings here</h2>
+      <p>There are no booking requests with this status for your machinery.</p>
+      <a href="{% url 'bookings:owner_list' %}" class="btn btn-outline-rab">Show all bookings</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

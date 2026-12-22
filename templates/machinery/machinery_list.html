@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Available Machinery | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0">Available agricultural machinery</h1>
+      <p class="text-muted small mb-0">Browse machinery offered for rental across Rwanda.</p>
+    </div>
+    {% if user.is_authenticated and user.is_customer %}
+      <a href="{% url 'machinery:nearby' %}" class="btn btn-rab"><i class="bi bi-geo-alt me-1"></i>Find nearby machinery</a>
+    {% endif %}
+  </div>
+
+  <form method="get" class="card border-0 shadow-sm p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small" for="f-q">Search</label>
+        <input type="text" id="f-q" name="q" value="{{ filters.q }}" class="form-control" placeholder="Name, type, district...">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="f-type">Type</label>
+        <select id="f-type" name="machinery_type" class="form-select">
+          <option value="">All types</option>
+          {% for value, label in types %}<option value="{{ value }}" {% if filters.machinery_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="f-cat">Category</label>
+        <select id="f-cat" name="category" class="form-select">
+          <option value="">All categories</option>
+          {% for c in categories %}<option value="{{ c.pk }}" {% if filters.category == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="f-prov">Province</label>
+        <select id="f-prov" name="province" class="form-select">
+          <option value="">All provinces</option>
+          {% for value, label in provinces %}<option value="{{ value }}" {% if filters.province == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="f-dist">District</label>
+        <select id="f-dist" name="district" class="form-select">
+          <option value="">All districts</option>
+          {% for value, label in districts %}<option value="{{ value }}" {% if filters.district == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small" for="f-max">Max daily price (RWF)</label>
+        <input type="number" id="f-max" name="max_daily_price" min="0" value="{{ filters.max_daily_price }}" class="form-control">
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-rab flex-fill"><i class="bi bi-search me-1"></i>Filter</button>
+        <a href="{% url 'machinery:list' %}" class="btn btn-outline-secondary">Clear</a>
+      </div>
+    </div>
+  </form>
+
+  <div class="row g-4">
+    {% for m in page_obj %}
+      <div class="col-sm-6 col-lg-4">
+        {% include "machinery/_card.html" with m=m %}
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="empty-state card border-0 shadow-sm">
+          <i class="bi bi-tractor d-block mb-2"></i>
+          <h2 class="h5">No machinery found</h2>
+          <p class="mb-0">No machinery matches these filters. Try fewer filters or another district.</p>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% include "partials/pagination.html" %}
+</div>
+{% endblock %}

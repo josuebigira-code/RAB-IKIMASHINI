@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}About | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h1 class="h3 text-rab mb-3"><i class="bi bi-info-circle me-2"></i>About this platform</h1>
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h2 class="h5">Purpose</h2>
+          <p>
+            This web application is a case study for the Rwanda Agriculture and Animal Resources Development Board (RAB).
+            It supports three groups: RAB administrators, agricultural machinery owners, and customers (farmers).
+          </p>
+          <p class="mb-0">
+            The platform covers machinery registration and ownership, GPS and manual location tracking,
+            location-based discovery of available machinery, rental pricing, online booking,
+            maintenance reporting, and nationwide RAB monitoring and reporting.
+          </p>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h2 class="h5">Roles and permissions</h2>
+          <ul class="mb-0">
+            <li><strong>RAB Administrator</strong> &mdash; created only by RAB staff through an administrative command. Sees nationwide machinery, owners, status, maintenance, bookings, maps and CSV reports.</li>
+            <li><strong>Machinery Owner</strong> &mdash; registers machinery, sets daily and weekly prices in RWF, manages availability, handles booking requests, reports maintenance and updates locations.</li>
+            <li><strong>Customer / Farmer</strong> &mdash; searches and finds nearby machinery, views prices and submits booking requests. Each user sees only their own bookings.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <h2 class="h5">GPS tracking and location data</h2>
+          <p>
+            Locations come from two sources. Owners can send manual updates. A physical GPS tracker can send
+            automatic updates to a secure device API using its own device identifier and API key.
+          </p>
+          <p class="mb-0">
+            Automatic GPS tracking is operational only when a real GPS device (or gateway) is connected and sends data.
+            The system does not invent coordinates. A location older than 24 hours is marked as outdated.
+            Public pages do not show exact live coordinates; RAB and the machine owner see the exact stored position.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+          <h2 class="h6 text-upper">Built with</h2>
+          <ul class="small mb-0">
+            <li>Python and Django</li>
+            <li>Django REST Framework and JWT</li>
+            <li>Bootstrap 5 and Django templates</li>
+            <li>Leaflet.js and OpenStreetMap</li>
+            <li>SQLite (development) / PostgreSQL (production)</li>
+            <li>Swagger / OpenAPI documentation</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          <h2 class="h6">API documentation</h2>
+          <p class="small">The REST API is documented with OpenAPI.</p>
+          <a href="{% url 'swagger-ui' %}" class="btn btn-outline-rab btn-sm">Open Swagger UI</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

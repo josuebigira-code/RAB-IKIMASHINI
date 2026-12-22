@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}My Machinery Map | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-map me-2"></i>My machinery map</h1>
+      <p class="text-muted small mb-0">Only your own machinery is shown. Positions come from manual updates or connected GPS devices.</p>
+    </div>
+    <a href="{% url 'tracking:owner_locations' %}" class="btn btn-outline-rab"><i class="bi bi-geo-alt me-1"></i>Update locations</a>
+  </div>
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      {% if points %}
+        <div id="owner-map" class="map-box"></div>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-geo-alt d-block mb-2"></i>
+          <h2 class="h5">No machine positions yet</h2>
+          <p>Add a latitude and longitude to your machinery, or record a manual location update.</p>
+          <a href="{% url 'tracking:owner_locations' %}" class="btn btn-rab">Go to locations</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{{ points|json_script:"owner-points" }}
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var el = document.getElementById("owner-points");
+    if (!el) return;
+    var points = JSON.parse(el.textContent);
+    if (!points.length) return;
+    var map = L.map("owner-map").setView([points[0].lat, points[0].lng], 9);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    var bounds = [];
+    points.forEach(function (p) {
+      var color = p.available ? "#1b6b3a" : (p.status_code === "malfunctioning" ? "#c0392b" : "#6c757d");
+      var marker = L.circleMarker([p.lat, p.lng], {radius: 8, color: color, fillColor: color, fillOpacity: 0.85}).addTo(map);
+      marker.bindPopup(
+        "<strong>" + p.name + "</strong><br>" + p.machinery_id + "<br>" +
+        p.type + "<br>Status: " + p.status + "<br>Daily: " + p.price + " RWF<br>" +
+        "<a href='" + p.url + "'>View details</a>"
+      );
+      bounds.push([p.lat, p.lng]);
+    });
+    if (bounds.length > 1) map.fitBounds(bounds, {padding: [30, 30]});
+  })();
+</script>
+{% endblock %}

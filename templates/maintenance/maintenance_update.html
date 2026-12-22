@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}Update Maintenance | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 text-rab mb-0"><i class="bi bi-wrench-adjustable me-2"></i>Update maintenance record</h1>
+    <a href="{% url 'maintenance:list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Maintenance records</a>
+  </div>
+  <div class="card auth-card shadow-sm border-0">
+    <div class="card-body p-4">
+      <h2 class="h6 mb-1">{{ record.title }} &mdash; {{ record.machinery.name }}</h2>
+      <p class="small text-muted mb-3">
+        Current status: <span class="badge bg-{{ record.status|status_class }}">{{ record.get_status_display }}</span>
+        &middot; Reported {{ record.reported_at|date:"d M Y H:i" }} by {{ record.reported_by.full_display_name }}
+      </p>
+      <p class="small">{{ record.description|linebreaksbr }}</p>
+      <hr>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ form.status.id_for_label }}">New status</label>
+          {{ form.status }}
+          {% for error in form.status.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="{{ form.resolution_notes.id_for_label }}">{{ form.resolution_notes.label }}</label>
+          {{ form.resolution_notes }}
+        </div>
+        <button type="submit" class="btn btn-rab"><i class="bi bi-save me-1"></i>Save update</button>
+        <a href="{% url 'maintenance:list' %}" class="btn btn-outline-secondary">Cancel</a>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Nationwide Machinery Map | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-geo-alt me-2"></i>Nationwide machinery map</h1>
+      <p class="text-muted small mb-0">Exact stored positions for authorized RAB users. Only machines with a stored location are shown.</p>
+    </div>
+    <a href="{% url 'dashboard:rab_machinery' %}" class="btn btn-outline-rab"><i class="bi bi-list-ul me-1"></i>Machinery list</a>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-3">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white fw-semibold">Filters</div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label small" for="map-type">Machinery type</label>
+            <select id="map-type" class="form-select form-select-sm">
+              <option value="">All types</option>
+              {% for value, label in types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small" for="map-status">Operational status</label>
+            <select id="map-status" class="form-select form-select-sm">
+              <option value="">All statuses</option>
+              {% for value, label in statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small" for="map-district">District</label>
+            <select id="map-district" class="form-select form-select-sm">
+              <option value="">All districts</option>
+              {% for d in districts %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+            </select>
+          </div>
+          <button type="button" id="map-apply" class="btn btn-rab btn-sm w-100"><i class="bi bi-funnel me-1"></i>Apply filters</button>
+          <div class="small text-muted mt-2" id="map-count"></div>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-semibold">Legend</div>
+        <div class="card-body small">
+          <div><span class="legend-dot" style="background:#1b6b3a"></span>Available / idle (offered)</div>
+          <div><span class="legend-dot" style="background:#2a5db0"></span>Booked / working</div>
+          <div><span class="legend-dot" style="background:#d9a441"></span>Under maintenance</div>
+          <div><span class="legend-dot" style="background:#c0392b"></span>Malfunctioning / unavailable</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-9">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body">
+          {% if points %}
+            <div id="rab-map" class="map-box" style="height: 560px;"></div>
+          {% else %}
+            <div class="empty-state">
+              <i class="bi bi-geo-alt d-block mb-2"></i>
+              <h2 class="h5">No machinery positions stored</h2>
+              <p class="mb-0">No machinery has a latitude and longitude yet. Positions come from owners or GPS devices.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{ points|json_script:"rab-points" }}
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var el = document.getElementById("rab-points");
+    if (!el) return;
+    var points = JSON.parse(el.textContent);
+    if (!points.length) return;
+    var map = L.map("rab-map").setView([-1.9441, 30.0619], 8);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+    var layer = L.layerGroup().addTo(map);
+    var countEl = document.getElementById("map-count");
+
+    function color(p) {
+      if (p.status === "available" || p.status === "idle") return p.available ? "#1b6b3a" : "#6c757d";
+      if (p.status === "under_maintenance") return "#d9a441";
+      if (p.status === "malfunctioning" || p.status === "unavailable") return "#c0392b";
+      return "#2a5db0";
+    }
+
+    function escapeHtml(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c];
+      });
+    }
+
+    function render() {
+      layer.clearLayers();
+      var type = document.getElementById("map-type").value;
+      var status = document.getElementById("map-status").value;
+      var district = document.getElementById("map-district").value;
+      var bounds = [];
+      var shown = 0;
+      points.forEach(function (p) {
+        if (type && p.type !== type) return;
+        if (status && p.status !== status) return;
+        if (district && p.district !== district) return;
+        shown += 1;
+        var c = color(p);
+        L.circleMarker([p.lat, p.lng], {radius: 8, color: c, fillColor: c, fillOpacity: 0.85}).addTo(layer)
+          .bindPopup(
+            "<strong>" + escapeHtml(p.name) + "</strong><br>" + escapeHtml(p.machinery_id) + "<br>" +
+            escapeHtml(p.type_label) + "<br>Status: " + escapeHtml(p.status_label) + (p.available ? " (offered)" : "") + "<br>" +
+            "District: " + escapeHtml(p.district) + ", " + escapeHtml(p.province) + "<br>" +
+            "Owner: " + escapeHtml(p.owner) + "<br>" +
+            (p.stale ? "<span style='color:#b07a10'>Location is outdated</span><br>" : "") +
+            "<a href='" + escapeHtml(p.url) + "'>View details</a>"
+          );
+        bounds.push([p.lat, p.lng]);
+      });
+      countEl.textContent = shown + " of " + points.length + " machines shown on the map.";
+      if (bounds.length) map.fitBounds(bounds, {padding: [30, 30], maxZoom: 12});
+    }
+
+    document.getElementById("map-apply").addEventListener("click", render);
+    render();
+  })();
+</script>
+{% endblock %}

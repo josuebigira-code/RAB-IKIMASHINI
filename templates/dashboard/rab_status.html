@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}Machinery Status | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-activity me-2"></i>Machinery status monitoring</h1>
+      <p class="text-muted small mb-0">Machines that are operating, booked, idle, under repair or malfunctioning.</p>
+    </div>
+    <a href="{% url 'dashboard:rab_map' %}" class="btn btn-outline-rab"><i class="bi bi-geo-alt me-1"></i>Open map</a>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <a href="{% url 'dashboard:rab_status' %}" class="btn btn-sm {% if not current_status %}btn-rab{% else %}btn-outline-rab{% endif %}">All statuses</a>
+    {% for value, label, count in status_rows %}
+      <a href="?status={{ value }}" class="btn btn-sm {% if current_status == value %}btn-rab{% else %}btn-outline-rab{% endif %}">
+        {{ label }} <span class="badge bg-light text-dark ms-1">{{ count }}</span>
+      </a>
+    {% endfor %}
+  </div>
+
+  <div class="row g-3 mb-4">
+    {% for value, label, count in status_rows %}
+      <div class="col-6 col-md-4 col-xl">
+        <a href="?status={{ value }}" class="text-decoration-none">
+          <div class="card stat-card">
+            <div class="card-body">
+              <div class="stat-label">{{ label }}</div>
+              <div class="stat-value">{{ count }}</div>
+            </div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr><th>Machinery</th><th>Owner</th><th>District</th><th>Status</th><th>Offered</th><th>Open maintenance</th><th>Last report</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for m in page_obj %}
+            <tr>
+              <td><a href="{% url 'machinery:detail' m.pk %}" class="fw-semibold text-decoration-none">{{ m.name }}</a>
+                <div class="small text-muted">{{ m.machinery_id }}</div></td>
+              <td class="small">{{ m.owner.display_name }}</td>
+              <td class="small">{{ m.district }}</td>
+              <td><span class="badge bg-{{ m.operational_status|status_class }}">{{ m.get_operational_status_display }}</span></td>
+              <td>{% if m.is_available %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+              <td>{% if m.has_open_maintenance %}<span class="badge bg-danger">Yes</span>{% else %}<span class="text-muted small">No</span>{% endif %}</td>
+              <td class="small">
+                {% if m.has_location %}
+                  {{ m.latitude|floatformat:4 }}, {{ m.longitude|floatformat:4 }}
+                  {% if m.location_is_stale %}<span class="badge bg-warning text-dark ms-1">Outdated</span>{% endif %}
+                {% else %}<span class="text-muted">No position</span>{% endif %}
+              </td>
+              <td><a href="{% url 'tracking:history' m.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock-history"></i></a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8"><div class="empty-state py-4"><p class="mb-0">No machinery with this status.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include "partials/pagination.html" %}
+</div>
+{% endblock %}

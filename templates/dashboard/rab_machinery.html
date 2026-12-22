@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% load status_tags %}
+{% block title %}Registered Machinery | RAB Machinery{% endblock %}
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 text-rab mb-0"><i class="bi bi-list-ul me-2"></i>Registered machinery nationwide</h1>
+      <p class="text-muted small mb-0">Search by province, district, sector, cell, type, owner, status and price.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'dashboard:rab_reports_csv' %}?type=machinery{% if query_string %}&amp;{{ query_string }}{% endif %}" class="btn btn-outline-rab"><i class="bi bi-download me-1"></i>Export CSV</a>
+      <a href="{% url 'dashboard:rab_map' %}" class="btn btn-rab"><i class="bi bi-geo-alt me-1"></i>Map</a>
+    </div>
+  </div>
+
+  <form method="get" class="card border-0 shadow-sm p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-q">Keyword</label>
+        <input type="text" id="r-q" name="q" value="{{ filters.q }}" class="form-control" placeholder="Name, ID, registration...">
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-type">Type</label>
+        <select id="r-type" name="machinery_type" class="form-select">
+          <option value="">All types</option>
+          {% for value, label in types %}<option value="{{ value }}" {% if filters.machinery_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-cat">Category</label>
+        <select id="r-cat" name="category" class="form-select">
+          <option value="">All categories</option>
+          {% for c in categories %}<option value="{{ c.pk }}" {% if filters.category == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-status">Operational status</label>
+        <select id="r-status" name="status" class="form-select">
+          <option value="">All statuses</option>
+          {% for value, label in statuses %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-owner">Owner</label>
+        <input type="text" id="r-owner" name="owner" value="{{ filters.owner }}" class="form-control" placeholder="Name or username">
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-prov">Province</label>
+        <input type="text" id="r-prov" name="province" value="{{ filters.province }}" class="form-control" placeholder="e.g. Eastern">
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-dist">District</label>
+        <input type="text" id="r-dist" name="district" value="{{ filters.district }}" class="form-control">
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-sector">Sector</label>
+        <input type="text" id="r-sector" name="sector" value="{{ filters.sector }}" class="form-control">
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-cell">Cell</label>
+        <input type="text" id="r-cell" name="cell" value="{{ filters.cell }}" class="form-control">
+      </div>
+      <div class="col-md-3 col-xl-2">
+        <label class="form-label small" for="r-max">Max daily price</label>
+        <input type="number" id="r-max" name="max_daily_price" value="{{ filters.max_daily_price }}" min="0" class="form-control">
+      </div>
+      <div class="col-md-3 col-xl-2 d-flex gap-2">
+        <button type="submit" class="btn btn-rab flex-fill"><i class="bi bi-search"></i> Search</button>
+        <a href="{% url 'dashboard:rab_machinery' %}" class="btn btn-outline-secondary">Clear</a>
+      </div>
+    </div>
+  </form>
+
+  <p class="small text-muted">{{ page_obj.paginator.count }} machinery found.</p>
+  <div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>ID</th><th>Machinery</th><th>Type</th><th>Owner</th>
+            <th>Province</th><th>District</th><th>Sector</th><th>Cell</th>
+            <th>Daily / Weekly</th><th>Status</th><th>Location</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in page_obj %}
+            <tr>
+              <td class="small"><code>{{ m.machinery_id }}</code></td>
+              <td><a href="{% url 'machinery:detail' m.pk %}" class="fw-semibold text-decoration-none">{{ m.name }}</a>
+                <div class="small text-muted">{{ m.registration_number }}</div></td>
+              <td class="small">{{ m.get_machinery_type_display }}</td>
+              <td class="small">{{ m.owner.display_name }}</td>
+              <td class="small">{{ m.province }}</td>
+              <td class="small">{{ m.district }}</td>
+              <td class="small">{{ m.sector|default:"—" }}</td>
+              <td class="small">{{ m.cell|default:"—" }}</td>
+              <td class="small">{{ m.daily_price|floatformat:0 }} / {{ m.weekly_price|floatformat:0 }}</td>
+              <td><span class="badge bg-{{ m.operational_status|status_class }}">{{ m.get_operational_status_display }}</span></td>
+              <td class="small">
+                {% if m.has_location %}
+                  {{ m.latitude|floatformat:4 }}, {{ m.longitude|floatformat:4 }}
+                  {% if m.location_is_stale %}<div class="text-warning">Outdated</div>{% endif %}
+                {% else %}<span class="text-muted">None</span>{% endif %}
+              </td>
+              <td><a href="{% url 'tracking:history' m.pk %}" class="btn btn-sm btn-outline-secondary" title="Location history"><i class="bi bi-clock-history"></i></a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="12"><div class="empty-state py-4"><p class="mb-0">No machinery matches these filters.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% include "partials/pagination.html" %}
+</div>
+{% endblock %}
